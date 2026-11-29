@@ -31,7 +31,7 @@ export const runtime = "nodejs";
 const PUBLIC_ORIGIN = process.env.PUBLIC_ORIGIN ?? "https://tm7.toyka.net";
 export const maxDuration = 60;
 
-const BOARD_URL = "https://tm7.toyka.net/d90";
+const BOARD_URL = `${PUBLIC_ORIGIN}/d90`;
 
 export async function POST(req: NextRequest) {
   const raw = await req.text();
@@ -247,7 +247,7 @@ async function handleText(ev: LineEvent): Promise<void> {
 }
 
 // ---------- transfer-slip room (🧾 สลิปโอน <agency>) ----------
-const SLIPS_URL = "https://tm7.toyka.net/slips";
+const SLIPS_URL = `${PUBLIC_ORIGIN}/slips`;
 const SLIP_HELP = [
   "🧾 ห้องสลิป",
   "• forward สลิปโอนเข้ามา → บอทอ่านยอดและรวมยอดของรอบวันให้",
