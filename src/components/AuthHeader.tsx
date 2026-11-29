@@ -25,6 +25,7 @@ export const SECTIONS: Section[] = [
     { href: "/jobs", label: "วีซ่ายาว" },
     { href: "/nonb", label: "✅ เช็ค Non-B" },
     { href: "/tm87", label: "📄 TM.87" },
+    { href: "/tm8", label: "🛫 TM.8 Re-entry" },
     { href: "/single", label: "ฟอร์มทีละคน" },
   ] },
   { id: "money", icon: "💰", label: "การเงิน", on: "bg-emerald-500 text-white", soft: "bg-emerald-50", hover: "hover:bg-emerald-50", text: "text-emerald-600", pages: [
