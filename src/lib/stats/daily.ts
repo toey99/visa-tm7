@@ -8,7 +8,7 @@
 // Money is NOT stored — sale and cost are priced at read time from
 // pricing/config.json, so a corrected price re-prices history too.
 import { blobGetJson, blobPut, mapLimit } from "@/lib/blob";
-import { boardFolder, loadManifest, readRecords, type PersonRec } from "@/lib/day-server";
+import { boardFolder, loadManifest, readManifest, readRecords, type PersonRec } from "@/lib/day-server";
 import { peekItemsShared } from "@/lib/d90/store";
 import { bkkDay, buildCases } from "@/lib/d90/types";
 import { OFFICE_IDS, type OfficeId } from "@/lib/offices";
@@ -113,6 +113,22 @@ export async function statsRange(from: string, to: string): Promise<DayStats[]> 
     // a past day never snapshotted: boards may still exist (7-day window) → build and store
     return snapshotDay(d);
   });
+}
+
+/** Boards already prepared for the coming days (customers booked ahead) — read live, never stored. */
+export async function statsAhead(n = 30): Promise<DayStats[]> {
+  const today = bkkToday();
+  const combos: { day: string; ns: "days" | "run"; office: OfficeId }[] = [];
+  for (let i = 1; i <= Math.min(60, Math.max(1, n)); i++) {
+    const day = addDays(today, i);
+    for (const o of OFFICE_IDS) { if (o !== "CHIANG_SAEN") combos.push({ day, ns: "days", office: o }); combos.push({ day, ns: "run", office: o }); }
+  }
+  // most of these boards do not exist: look for the manifest only, then build the few days that have one
+  const hit = await mapLimit(combos, 12, async (c) => {
+    try { const m = await readManifest(boardFolder(c.ns, toKey(c.day), c.office)); return m && Object.keys(m.entries).length ? c.day : null; } catch { return null; }
+  });
+  const days = [...new Set(hit.filter((d): d is string => !!d))].sort();
+  return mapLimit(days, 4, (d) => buildDayStats(d));
 }
 
 // ---------- pricing a row ----------

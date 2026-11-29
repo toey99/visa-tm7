@@ -107,6 +107,8 @@ export default function DashboardPage() {
         <Tile label="เงินหน้างาน" value={money(tot.collected)} sub={`ต้องเก็บ ${money(tot.toCollect)} · รอโอน ${money(tot.waiting)}${tot.hold ? ` · hold ${tot.hold}` : ""}`} tone="amber" />
       </section>
 
+      <AheadCard />
+
       {days.length > 1 && (
         <>
           <Card title="ลูกค้าต่อวัน แยกหน้างาน">
@@ -295,6 +297,61 @@ function ExtrasCard({ extras, defaultDay, onChanged }: { extras: Extra[]; defaul
         </div>
       ) : !open && <div className="text-xs text-slate-400">ช่วงนี้ยังไม่มีรายการ</div>}
       <style>{`.xinp { border: 1px solid #e2e8f0; border-radius: .4rem; padding: .3rem .45rem; font-size: .8rem; background: #fff; width: 100%; }`}</style>
+    </section>
+  );
+}
+
+// ---------- booked ahead: boards already prepared for the coming days ----------
+const WD = ["อา", "จ", "อ", "พ", "พฤ", "ศ", "ส"];
+const wd = (d: string) => WD[new Date(Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10))).getUTCDay()];
+function AheadCard() {
+  const [rows, setRows] = useState<DaySummary[] | null>(null);
+  const [err, setErr] = useState("");
+  const [open, setOpen] = useState(true);
+  useEffect(() => {
+    fetch("/api/stats?ahead=30", { cache: "no-store" }).then(async (r) => { const j = (await r.json()) as { ahead?: DaySummary[]; error?: string }; if (!r.ok) throw new Error(j.error || `HTTP ${r.status}`); setRows(j.ahead ?? []); })
+      .catch((e) => setErr(e instanceof Error ? e.message : String(e)));
+  }, []);
+  const t = (rows ?? []).reduce((a, d) => ({ people: a.people + d.people, sale: a.sale + d.sale, cost: a.cost + d.cost, profit: a.profit + d.profit }), { people: 0, sale: 0, cost: 0, profit: 0 });
+  return (
+    <section className="mb-3 rounded-xl border border-violet-200 bg-gradient-to-r from-violet-50 via-sky-50 to-pink-50 p-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <h2 className="text-sm font-bold text-violet-800">📅 จองล่วงหน้า 30 วันข้างหน้า (ประมาณการ)</h2>
+        {rows && rows.length > 0 && <button type="button" onClick={() => setOpen(!open)} className="ml-auto rounded-full bg-white px-2.5 py-0.5 text-xs font-semibold text-violet-700 ring-1 ring-violet-200">{open ? "ซ่อนรายวัน" : "ดูรายวัน"}</button>}
+      </div>
+      {err && <p className="mt-1 text-xs text-red-600">โหลดไม่ได้: {err}</p>}
+      {!rows && !err && <p className="mt-1 text-xs text-slate-500">กำลังอ่านบอร์ดของวันข้างหน้า…</p>}
+      {rows && rows.length === 0 && <p className="mt-1 text-xs text-slate-500">ยังไม่มีงานที่คีย์ไว้ล่วงหน้า — พอเตรียมลูกค้าลงบอร์ดของวันข้างหน้า ยอดจะขึ้นตรงนี้</p>}
+      {rows && rows.length > 0 && (
+        <>
+          <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
+            <Tile label="ลูกค้าที่จองไว้" value={`${t.people}`} sub={`${rows.length} วัน`} tone="pink" />
+            <Tile label="ยอดขายที่น่าจะได้" value={money(t.sale)} sub={`ต้นทุน ${money(t.cost)}`} tone="blue" />
+            <Tile label="กำไรที่น่าจะได้" value={money(t.profit)} sub={t.sale ? `${Math.round((t.profit / t.sale) * 100)}% ของยอดขาย` : ""} tone="green" />
+            <Tile label="ต้องเก็บหน้างาน" value={money(rows.reduce((a, d) => a + d.toCollect + d.waiting, 0))} sub="ตามยอดบนการ์ดลูกค้า" tone="amber" />
+          </div>
+          {open && (
+            <div className="mt-2 overflow-x-auto rounded-lg bg-white/80 p-2">
+              <table className="w-full text-sm">
+                <thead><tr className="text-left text-xs text-slate-400"><th>วัน</th><th className="text-right">คน</th><th>หน้างาน</th><th className="text-right">ขาย</th><th className="text-right">ต้นทุน</th><th className="text-right">กำไร</th></tr></thead>
+                <tbody>
+                  {rows.map((d) => (
+                    <tr key={d.day} className="border-t border-slate-100">
+                      <td className="py-1 font-semibold text-slate-700">{wd(d.day)} {dm(d.day)}</td>
+                      <td className="text-right tabular-nums">{d.people}</td>
+                      <td className="text-xs text-slate-600">{OFFICE_ORDER.filter((o) => d.byOffice[o.key]).map((o) => `${o.label} ${d.byOffice[o.key]}`).join(" · ")}{d.vip ? ` · VIP ${d.vip}` : ""}{d.run30 ? ` · +30 วัน ${d.run30}` : ""}</td>
+                      <td className="text-right tabular-nums">{money(d.sale)}</td>
+                      <td className="text-right tabular-nums text-slate-500">{money(d.cost)}</td>
+                      <td className="text-right font-semibold tabular-nums text-emerald-700">{money(d.profit)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          <p className="mt-1.5 text-[11px] text-slate-500">คิดจากลูกค้าที่คีย์ไว้บนบอร์ดของวันพรุ่งนี้เป็นต้นไป ราคาตามตาราง ⚙️ · ไม่นับคนที่ยกเลิก · ยังไม่รวมอยู่ในยอดขาย/กำไรด้านบน</p>
+        </>
+      )}
     </section>
   );
 }
