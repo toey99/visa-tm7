@@ -68,6 +68,16 @@ export type PersonFields = {
   landTime: string;             // HH:MM landing time when it differs from the day's
   returnBy: string;             // HH:MM "back at the airport before" when it differs from the day's
   cambodia: boolean;            // passport shows Cambodia entries/exits → 🐻 on the driver card so the Lao side is cleared correctly
+  // ย้ายเล่ม — moving the stamps to a new passport (the card's passport fields are the NEW book)
+  transfer?: "" | "lost" | "cancel";   // lost = old book lost/stolen · cancel = old book cancelled by the embassy
+  transferOnly?: boolean;       // only the transfer, no 30-day extension (ผผ.30 holders must extend as well)
+  oldPassportNo?: string;
+  oldPassportIssuedAt?: string;
+  oldPassportIssueDate?: string;   // DD/MM/YYYY
+  oldPassportExpiryDate?: string;  // DD/MM/YYYY
+  transferReason?: string;      // cancel form: "BECAUSE …"
+  arrFlight?: string;           // lost form: flight of the last entry (from the TDAC)
+  lastPort?: string;            // lost form: last port before Thailand
   vip: boolean;                 // VIP lane at the office (customer pays +500) → 👑 on the card and the summary
   overstay: boolean;            // passport shows an overstay (ticked by hand from the stamps) → 🐢 on the driver card; fine 2,000 + 500/day
   overstayDays: string;         // days over, typed by hand (shown after the 🐢)

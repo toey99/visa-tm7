@@ -1265,6 +1265,7 @@ export default function DayBoard({ mode }: { mode: BoardMode }) {
                   <div className="text-xl leading-tight text-slate-900">{f.chineseName || "\u00a0"}</div>
                   <div className="mt-1 flex flex-wrap items-center gap-1 text-xs">
                     {f.vip && <span className="rounded bg-yellow-300 px-2 py-0.5 font-extrabold text-yellow-900">👑 VIP +500</span>}
+                    {f.transfer && <span className="rounded bg-sky-200 px-2 py-0.5 font-extrabold text-sky-900">📕 ย้ายเล่ม</span>}
                     {grp && <span className="rounded bg-pink-500 px-2 py-0.5 font-extrabold text-white">กลุ่ม {grp.letter}</span>}
                     {f.agent && <span className="rounded bg-indigo-50 px-2 py-0.5 font-semibold text-indigo-900">🏢 {f.agent}</span>}
                     {isRun && <span className="rounded bg-slate-100 px-2 py-0.5 font-semibold text-slate-700">{f.run === "RUN30" ? "🐰 run+30" : "run"}</span>}
@@ -1739,7 +1740,8 @@ export default function DayBoard({ mode }: { mode: BoardMode }) {
 // Person card
 // =============================================================
 
-const KIND_LABEL: Record<DocType, string> = { passport: "พาสปอร์ต", stamp: "ตราเข้าเมือง", selfie: "เซลฟี่", tm30: "TM30", other: "อื่น ๆ" };
+const TRANSFER_REASON = "OLD PASSPORT WAS CANCELLED BY THE EMBASSY AND A NEW PASSPORT WAS ISSUED";
+const KIND_LABEL: Record<DocType, string> = { passport: "พาสปอร์ต", stamp: "ตราเข้าเมือง", selfie: "เซลฟี่", tm30: "TM30", other: "อื่น ๆ", oldPassport: "พาสปอร์ตเล่มเก่า", embassy: "หนังสือสถานทูต", police: "บันทึกประจำวัน (ตำรวจ)", tdac: "TDAC ขาเข้า" };
 
 function PersonCard({
   person: p, people, meta, onChange, onRemove, onTm7, onTm7Line, lineBusy, onPhoto, onCollect, onBill, onCrop, onUseAsPhoto, onMoveDay, onMoveOffice, onToggleArrived, picked, onTogglePick, onOverstayCalc, onToggleCancelled, clothes, onMoveFile, holidays, busy, mode, needsTm7,
@@ -1790,6 +1792,46 @@ function PersonCard({
   function removeFile(fileId: string) {
     onChange({ ...p, files: p.files.filter((x) => x.id !== fileId) });
   }
+  // ---- ย้ายเล่ม ----
+  const [tfBusy, setTfBusy] = useState("");
+  const [tfError, setTfError] = useState("");
+  /** Attach a file straight to this person as a given kind (no sorting by the reader). The old passport is also read for its number and dates. */
+  async function attachAs(kind: DocType, file: File) {
+    setTfBusy("กำลังแนบ…"); setTfError("");
+    try {
+      const isPdf = file.type === "application/pdf" || /\.pdf$/i.test(file.name);
+      const blob = isPdf ? file : await downscaleImage(file);
+      const doc: DocFile = { id: newId(), kind, name: file.name, mime: isPdf ? "application/pdf" : "image/jpeg", blob, status: "done" };
+      let fields = p.fields;
+      if (kind === "oldPassport" && !isPdf) {
+        setTfBusy("กำลังอ่านเล่มเก่า…");
+        const fd = new FormData();
+        fd.append("image", new File([blob], "old-passport.jpg", { type: "image/jpeg" }));
+        const r = await analyzeDoc(fd);
+        if (r.ok) fields = { ...fields, oldPassportNo: r.data.passportNo || fields.oldPassportNo, oldPassportIssuedAt: r.data.passportIssuedAt || fields.oldPassportIssuedAt, oldPassportIssueDate: r.data.passportIssueDate || fields.oldPassportIssueDate, oldPassportExpiryDate: r.data.passportExpiryDate || fields.oldPassportExpiryDate };
+        else setTfError(`อ่านเล่มเก่าไม่ได้ (${r.error}) — แนบรูปแล้ว กรอกเลขและวันที่เองได้`);
+      }
+      onChange({ ...p, fields, files: [...p.files, doc] });
+    } catch (e) { setTfError(e instanceof Error ? e.message : String(e)); }
+    setTfBusy("");
+  }
+  /** The filled form for this case (lost: Lost or stolen passport form · cancel: Transfer stamp to new passport form). */
+  async function printTransfer() {
+    setTfBusy("กำลังทำฟอร์ม…"); setTfError("");
+    try {
+      const res = await fetch("/api/transfer", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({
+        kind: f.transfer, date: ddmmyyyyToIso(meta.date), writtenAt: "BANGKOK",
+        title: f.title, firstName: f.firstName, lastName: f.lastName, nationality: f.nationality, dateOfBirth: ddmmyyyyToIso(f.dateOfBirth),
+        passportNo: f.passportNo, passportIssuedAt: f.passportIssuedAt, passportIssueDate: ddmmyyyyToIso(f.passportIssueDate), passportExpiryDate: ddmmyyyyToIso(f.passportExpiryDate),
+        oldPassportNo: f.oldPassportNo, oldPassportIssuedAt: f.oldPassportIssuedAt, oldPassportIssueDate: ddmmyyyyToIso(f.oldPassportIssueDate ?? ""), oldPassportExpiryDate: ddmmyyyyToIso(f.oldPassportExpiryDate ?? ""),
+        reason: f.transferReason || TRANSFER_REASON,
+        arrivalDate: ddmmyyyyToIso(f.arrivalDate), arrivedBy: f.arrivedBy, portOfArrival: f.portOfArrival, flightNo: f.arrFlight, lastPort: f.lastPort || f.fromCountry, visaType: f.visaType,
+      }) });
+      if (!res.ok) { const j = (await res.json().catch(() => ({}))) as { error?: string }; throw new Error(j.error || `HTTP ${res.status}`); }
+      downloadBlob(await res.blob(), `ย้ายเล่ม-${f.transfer === "lost" ? "แจ้งเล่มหาย" : "ย้ายตราประทับ"}-${[f.lastName, f.firstName].filter(Boolean).join("_") || p.id}.pdf`);
+    } catch (e) { setTfError(e instanceof Error ? e.message : String(e)); }
+    setTfBusy("");
+  }
 
   // overstay: appointment date after "admitted until"
   const ov = overstayInfo(f.arrivalDate, f.admittedUntil, f.visaType, meta.date, holidays, !isRun);
@@ -1813,6 +1855,7 @@ function PersonCard({
               {[f.lastName, f.firstName].filter(Boolean).join(" ") || <span className="text-slate-400">ยังไม่มีชื่อ</span>}
               {f.chineseName && <span className="ml-2 text-slate-600">{f.chineseName}</span>}
               {f.vip && <span className="ml-2 rounded bg-yellow-300 px-2 py-0.5 text-xs font-extrabold text-yellow-900">👑 VIP +500</span>}
+              {!isRun && f.transfer && <span className="ml-2 rounded bg-sky-200 px-2 py-0.5 text-xs font-extrabold text-sky-900">📕 ย้ายเล่ม{f.transferOnly ? " (ไม่ต่อ 30 วัน)" : ""}</span>}
               {isRun && car && <span className="ml-2 rounded px-2 py-0.5 text-xs font-semibold text-white" style={{ background: car.accent }}>🚗 {car.id} {car.plate}{tripTh(f)}</span>}
               {isRun && f.run === "RUN30" && <span className="ml-2 rounded bg-orange-100 px-2 py-0.5 text-xs font-semibold text-orange-800">🐰 +30 วัน</span>}
               {isRun && f.cambodia && <span className="ml-2 rounded bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-900">🐻 กัมพูชา</span>}
@@ -1846,6 +1889,7 @@ function PersonCard({
             {OFFICE_IDS.filter((id) => id !== meta.office).map((id) => <option key={id} value={id}>{OFFICES[id].label}</option>)}
           </select>
           <button onClick={() => set("vip", !f.vip)} className={f.vip ? "rounded-lg bg-yellow-400 px-3 py-1.5 text-sm font-extrabold text-yellow-950" : btnCls} title="ช่องทาง VIP ที่หน้างาน — ลูกค้าจ่ายเพิ่ม 500">👑 VIP</button>
+          {!isRun && <button onClick={() => set("transfer", f.transfer ? "" : "lost")} className={f.transfer ? "rounded-lg bg-sky-500 px-3 py-1.5 text-sm font-extrabold text-white" : btnCls} title="ย้ายตราประทับจากพาสปอร์ตเล่มเก่ามาเล่มใหม่ (เล่มหาย หรือเล่มเดิมถูกยกเลิก)">📕 ย้ายเล่ม</button>}
           <button onClick={onToggleCancelled} className={btnCls} title="ลูกค้าไม่มา: คงไว้เป็นประวัติ แต่ไม่นับยอด ไม่ออกฟอร์ม">{p.cancelled ? "↩ กลับมา" : "🚫 ไม่มา"}</button>
           <button onClick={() => { if (window.confirm("ลบคนนี้?")) onRemove(); }} className={btnDangerCls}>ลบ</button>
         </div>
@@ -1865,6 +1909,63 @@ function PersonCard({
           {!hasSelfie && <span className="rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1 text-slate-600">ไม่มีเซลฟี่ → ใช้รูปจากพาสปอร์ต</span>}
         </div>
       )}
+
+      {/* ย้ายเล่ม: which case, the old passport, the papers it needs, the form */}
+      {!isRun && f.transfer && (() => {
+        const lost = f.transfer === "lost";
+        const need: { kind: DocType; label: string }[] = lost
+          ? [{ kind: "embassy", label: "หนังสือสถานทูต" }, { kind: "police", label: "บันทึกประจำวัน (ตำรวจ)" }, { kind: "passport", label: "พาสปอร์ตเล่มใหม่" }, { kind: "tdac", label: "TDAC ขาเข้า" }, { kind: "selfie", label: "เซลฟี่" }, { kind: "tm30", label: "TM30" }]
+          : [{ kind: "embassy", label: "หนังสือสถานทูต" }, { kind: "oldPassport", label: "พาสปอร์ตเล่มเก่า" }, { kind: "stamp", label: "ตราเข้าเมือง (เล่มเก่า)" }, { kind: "passport", label: "พาสปอร์ตเล่มใหม่" }, { kind: "selfie", label: "เซลฟี่" }, { kind: "tm30", label: "TM30" }];
+        const has = (k: DocType) => p.files.some((x) => x.kind === k);
+        const exempt30 = /ผผ\.?\s*30/.test(f.visaType || "");
+        const formMissing = [!f.oldPassportNo ? "เลขเล่มเก่า" : "", lost && !f.arrivalDate ? "วันเข้าเมือง" : "", lost && !f.portOfArrival ? "ด่าน/สนามบิน" : "", !lost && !f.passportNo ? "เลขเล่มใหม่" : ""].filter(Boolean);
+        return (
+          <div className="mt-3 rounded-xl bg-sky-50 p-3 ring-1 ring-sky-200">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-sm font-extrabold text-sky-900">📕 ย้ายเล่ม</span>
+              {([["lost", "🚨 เล่มหาย / ถูกขโมย"], ["cancel", "📕 เล่มเดิมถูกยกเลิก"]] as const).map(([k, label]) => (
+                <button key={k} type="button" onClick={() => set("transfer", k)} className={`rounded-lg px-3 py-1.5 text-sm font-semibold ${f.transfer === k ? "bg-sky-600 text-white" : "bg-white text-slate-700 ring-1 ring-slate-300 hover:bg-slate-50"}`}>{label}</button>
+              ))}
+              <label className="ml-1 flex items-center gap-1.5 text-sm font-semibold text-slate-700">
+                <input type="checkbox" className="h-4 w-4 accent-sky-600" checked={!!f.transferOnly} onChange={(e) => set("transferOnly", e.target.checked)} />ย้ายเล่มอย่างเดียว (ไม่ต่อ 30 วัน)
+              </label>
+              <button type="button" disabled={busy || !!tfBusy} onClick={() => void printTransfer()} className="ml-auto rounded-lg bg-sky-600 px-3 py-1.5 text-sm font-extrabold text-white disabled:opacity-50">{tfBusy || `🖨 ฟอร์ม${lost ? "แจ้งเล่มหาย" : "ย้ายตราประทับ"}`}</button>
+            </div>
+            {exempt30 && f.transferOnly && <div className="mt-2 rounded-lg border border-red-300 bg-red-50 px-2.5 py-1 text-xs font-semibold text-red-800">⚠ วีซ่า ผผ.30 ต้องต่อ 30 วันพร้อมกับย้ายเล่ม — เอาติ๊ก "ย้ายเล่มอย่างเดียว" ออก</div>}
+            {tfError && <div className="mt-2 rounded-lg border border-red-300 bg-red-50 px-2.5 py-1 text-xs text-red-800">{tfError}</div>}
+            <div className="mt-2 flex flex-wrap gap-1.5 text-xs">
+              {need.map((n) => has(n.kind)
+                ? <span key={n.kind} className="rounded-full bg-emerald-100 px-2.5 py-1 font-semibold text-emerald-800">✓ {n.label}</span>
+                : (
+                  <label key={n.kind} className="cursor-pointer rounded-full border border-dashed border-pink-400 bg-white px-2.5 py-1 font-semibold text-pink-700 hover:bg-pink-50" title="แนบไฟล์เป็นเอกสารชนิดนี้">
+                    ＋ {n.label}
+                    <input type="file" accept="image/*,application/pdf" className="hidden" onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ""; if (file) void attachAs(n.kind, file); }} />
+                  </label>
+                ))}
+            </div>
+            <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
+              <F label="เลขพาสปอร์ตเล่มเก่า"><input value={f.oldPassportNo ?? ""} onChange={(e) => set("oldPassportNo", e.target.value.toUpperCase())} className={inputCls} /></F>
+              {lost ? (
+                <>
+                  <F label="Flight ขาเข้า (จาก TDAC)"><input value={f.arrFlight ?? ""} onChange={(e) => set("arrFlight", e.target.value.toUpperCase())} className={inputCls} placeholder="MU2071" /></F>
+                  <F label="เมืองต้นทางก่อนเข้าไทย" wide><input value={f.lastPort ?? ""} onChange={(e) => set("lastPort", e.target.value.toUpperCase())} className={inputCls} placeholder={f.fromCountry || "KUNMING, CHINA"} /></F>
+                </>
+              ) : (
+                <>
+                  <F label="เล่มเก่า ออกให้ที่"><input value={f.oldPassportIssuedAt ?? ""} onChange={(e) => set("oldPassportIssuedAt", e.target.value.toUpperCase())} className={inputCls} /></F>
+                  <F label="เล่มเก่า วันออก"><input value={f.oldPassportIssueDate ?? ""} onChange={(e) => set("oldPassportIssueDate", e.target.value)} className={inputCls} placeholder="DD/MM/YYYY" /></F>
+                  <F label="เล่มเก่า วันหมดอายุ"><input value={f.oldPassportExpiryDate ?? ""} onChange={(e) => set("oldPassportExpiryDate", e.target.value)} className={inputCls} placeholder="DD/MM/YYYY" /></F>
+                  <F label="เหตุผล (ขึ้นในฟอร์ม)" wide><input value={f.transferReason ?? ""} onChange={(e) => set("transferReason", e.target.value)} className={inputCls} placeholder={TRANSFER_REASON} /></F>
+                </>
+              )}
+            </div>
+            <div className="mt-1.5 text-[11px] text-slate-500">
+              {lost ? "ฟอร์มใช้วันเข้าเมือง ด่าน/สนามบิน วิธีเดินทาง และประเภทวีซ่าจากช่องด้านล่าง — กรอกจาก TDAC เพราะไม่มีตราในเล่ม" : "ข้อมูลเล่มใหม่มาจากช่องพาสปอร์ตของการ์ดนี้ · แนบรูปเล่มเก่าที่ป้าย ＋ ระบบจะอ่านเลขและวันที่ให้"}
+              {formMissing.length > 0 && <span className="ml-1 font-semibold text-amber-700">· ฟอร์มยังขาด: {formMissing.join(", ")}</span>}
+            </div>
+          </div>
+        );
+      })()}
 
       {/* visa run: type / car / flight */}
       {isRun && (
@@ -2239,6 +2340,7 @@ const SummarySheet = forwardRef<HTMLDivElement, { people: Person[]; meta: DayMet
                   {ov && ov.days > 0 && <span style={{ position: "absolute", bottom: -6, right: -6, background: "#dc2626", color: "#fff", borderRadius: 6, fontSize: 10, fontWeight: 700, padding: "2px 5px" }}>⚠ +{ov.days}</span>}
                   {isRun && carById(f.car) && <span style={{ position: "absolute", top: -6, right: -6, background: carById(f.car)!.accent, color: "#fff", borderRadius: 6, fontSize: 10, fontWeight: 700, padding: "2px 5px", boxShadow: "0 1px 3px rgba(0,0,0,.3)" }}>🚗{f.car}{f.carTrip === "2" ? "·2" : ""}</span>}
                   {isRun && f.cambodia && <span style={{ position: "absolute", top: 18, right: -8, fontSize: 22, lineHeight: 1, filter: "drop-shadow(0 1px 2px rgba(0,0,0,.4))" }}>🐻</span>}
+                  {!isRun && f.transfer && <span style={{ position: "absolute", top: -6, right: -8, background: "#0ea5e9", color: "#fff", borderRadius: 6, fontSize: 10, fontWeight: 800, padding: "2px 5px", boxShadow: "0 1px 3px rgba(0,0,0,.3)" }}>📕 ย้ายเล่ม</span>}
                   {isRun && f.overstay && <span style={{ position: "absolute", top: 44, right: -8, fontSize: 22, lineHeight: 1, filter: "drop-shadow(0 1px 2px rgba(0,0,0,.4))" }}>🐢</span>}
                   {isRun && f.run === "RUN30" && <span style={{ position: "absolute", bottom: -6, left: -6, background: "#ea580c", color: "#fff", borderRadius: 6, fontSize: 10, fontWeight: 700, padding: "2px 5px" }}>+30</span>}
                   {p.arrived && (
@@ -2284,6 +2386,7 @@ const SummarySheet = forwardRef<HTMLDivElement, { people: Person[]; meta: DayMet
           {received > 0 && <span style={pill("#d2f4dd", "#14532d", 13)}>💵 รับแล้ว {received.toLocaleString()} บาท</span>}
           {collect.length === 0 && people.length > 0 && <span style={pill("#d2f4dd", "#14532d", 13)}>✅ ไม่มีรายการเก็บเงิน</span>}
           {overstays > 0 && <span style={pill("#fee2e2", "#991b1b", 13)}>⚠ overstay {overstays} คน</span>}
+          {!isRun && people.some((p) => p.fields.transfer) && <span style={pill("#bae6fd", "#0c4a6e", 13)}>📕 ย้ายเล่ม {people.filter((p) => p.fields.transfer).length} คน</span>}
           {people.some((p) => p.fields.vip) && <span style={pill("#fde047", "#713f12", 13)}>👑 VIP {people.filter((p) => p.fields.vip).length} คน · +{(people.filter((p) => p.fields.vip).length * 500).toLocaleString()} บาท</span>}
           {isRun && <span style={pill("#e0e7ff", "#3730a3", 13)}>🚗 {CARS.filter((c) => people.some((p) => p.fields.car === c.id)).length} คัน</span>}
           {isRun && people.some((p) => p.fields.run === "RUN30") && <span style={pill("#ffedd5", "#9a3412", 13)}>📄 ไปต่อ 30 วัน {people.filter((p) => p.fields.run === "RUN30").length}</span>}

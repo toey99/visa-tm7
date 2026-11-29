@@ -28,6 +28,8 @@ export type StatRow = {
   wet?: boolean;
   runVip?: boolean;
   vip: boolean;
+  transfer?: boolean;       // 📕 ย้ายเล่ม
+  transferOnly?: boolean;   // … without the 30-day extension
   overstayDays: number;
   carSize: number;          // run only: how many rode in that car (0 = no car set)
   arrived: boolean;
@@ -67,6 +69,7 @@ async function boardRows(ns: "days" | "run", day: string, office: OfficeId): Pro
       ns, office,
       agent: str(f.agent).trim(), sub: str(f.subAgent).trim(),
       run30: f.run === "RUN30", cambodia: !!f.cambodia, indian: /india/i.test(str(f.nationality)), vip: !!f.vip, overstayDays,
+      transfer: ns === "days" && !!f.transfer, transferOnly: ns === "days" && !!f.transfer && !!f.transferOnly,
       dtv: ns === "run" && !!f.dtv, wet: ns === "run" && !!f.wetPassport, runVip: ns === "run" && !!f.runVip,
       carSize: ns === "run" ? (perCar.get(carKey(f)) ?? 0) : 0,
       arrived: !!p.arrived, cancelled: !!p.cancelled, moved: !!p.movedTo,
@@ -120,12 +123,14 @@ export async function statsRange(from: string, to: string): Promise<DayStats[]> 
 // ---------- pricing a row ----------
 export type Priced = { sale: number; cost: number; collected: number };
 
+const isDirect = (agent: string) => !agent.trim() || agent.trim() === "ลูกค้าตรง";
+
 export function priceRow(r: StatRow, p: Pricing = DEFAULT_PRICING): Priced {
   if (r.cancelled || r.moved) return { sale: 0, cost: 0, collected: 0 };
   let sale = 0, cost = 0;
   if (r.ns === "days") {
-    sale += extSale(p, r.office, r.agent);
-    cost += p.cost.ext[r.office] ?? 0;
+    if (!r.transferOnly) { sale += extSale(p, r.office, r.agent); cost += p.cost.ext[r.office] ?? 0; }   // a transfer on its own is not an extension
+    if (r.transfer) { sale += isDirect(r.agent) ? p.sale.transferDirect : p.sale.transfer; cost += p.cost.transfer; }
   } else {
     const solo = r.carSize === 1;
     sale += runSale(p, r.agent, solo, r.indian);

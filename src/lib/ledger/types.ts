@@ -31,6 +31,7 @@ export type Prices = {
   vfsPattaya: number;        // VFS พัทยา
   vip: number;               // VIP lane (+ per person) — charged to the agent when chargeVip
   chargeVip: boolean;
+  transfer: number;          // 📕 ย้ายเล่ม — stamps moved to a new passport, per person
   runSolo: number;           // visa run, car with one passenger
   runShared: number;         // visa run, per person when the car has 2+ passengers
   runIndian: number;         // visa run, Indian passport, per person (0 = the normal price)
@@ -53,6 +54,7 @@ export const DEFAULT_PRICES: Prices = {
   vfsPattaya: 4500,
   vip: 500,
   chargeVip: true,
+  transfer: 1500,
   runSolo: 10000,
   runShared: 9500,
   runIndian: 0,
@@ -81,6 +83,7 @@ export const PRICE_LABELS: Record<keyof Prices, string> = {
   vfs: "VFS กรุงเทพ",
   vfsPattaya: "VFS พัทยา",
   vip: "VIP (+ ต่อคน)",
+  transfer: "📕 ย้ายเล่มพาสปอร์ต (ต่อคน)",
   chargeVip: "คิด VIP กับเอเย่นต์ด้วย",
   runSolo: "Visa Run — รถ 1 คัน มี 1 คน",
   runShared: "Visa Run — ต่อคน เมื่อ 2 คนขึ้นไป",
@@ -304,6 +307,7 @@ const EXT_ZH: Record<string, string> = {
 };
 function extraZh(label: string): string {
   if (label === "VIP") return "VIP 快速通道";
+  if (label.startsWith("📕")) return "换新护照转签 Transfer stamp to new passport";
   if (label === "overstay") return "逾期处理 Overstay";
   const fine = /^ค่าปรับ (\d+) วัน$/.exec(label);
   if (fine) return `逾期罚款 Fine ${fine[1]}天`;
@@ -318,6 +322,7 @@ function extraZh(label: string): string {
 export function serviceZh(c: ChargeLine): string {
   const base = c.src === "run" ? (c.items[0]?.amount && /1 คน/.test(c.items[0].label) ? "Visa Run 边境签 (1人1车)" : "Visa Run 边境签")
     : c.src === "d90" ? "90天报到 90-day report"
+    : c.items[0]?.label.startsWith("📕") ? extraZh(c.items[0].label)   // a transfer on its own, no extension behind it
     : EXT_ZH[c.office] ?? (c.items[0]?.label || "");   // jobs from /jobs keep the type · note as typed
   return [base, ...c.items.slice(1).map((i) => extraZh(i.label))].filter(Boolean).join(" + ");
 }

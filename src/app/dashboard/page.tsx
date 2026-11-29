@@ -427,6 +427,9 @@ function PricingPanel({ pricing, onSaved }: { pricing: Pricing; onSaved: () => v
           ["overstay ค่าปรับ/วัน (ต้นทุน)", p.cost.overstayPerDay, (v: number) => setP({ ...p, cost: { ...p.cost, overstayPerDay: v } })],
           ["VIP ขาย", p.sale.vip, (v: number) => setP({ ...p, sale: { ...p.sale, vip: v } })],
           ["VIP ต้นทุน", p.cost.vip, (v: number) => setP({ ...p, cost: { ...p.cost, vip: v } })],
+          ["📕 ย้ายเล่ม ขาย (เอเจนต์)", p.sale.transfer, (v: number) => setP({ ...p, sale: { ...p.sale, transfer: v } })],
+          ["📕 ย้ายเล่ม ขาย (ลูกค้าตรง)", p.sale.transferDirect, (v: number) => setP({ ...p, sale: { ...p.sale, transferDirect: v } })],
+          ["📕 ย้ายเล่ม ต้นทุน", p.cost.transfer, (v: number) => setP({ ...p, cost: { ...p.cost, transfer: v } })],
           ["90 วัน ขาย/ใบ", p.sale.d90, (v: number) => setP({ ...p, sale: { ...p.sale, d90: v } })],
           ["90 วัน ต้นทุน/ใบ", p.cost.d90, (v: number) => setP({ ...p, cost: { ...p.cost, d90: v } })],
         ] as [string, number, (v: number) => void][]).map(([label, v, set]) => (
