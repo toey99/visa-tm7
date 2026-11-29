@@ -20,6 +20,7 @@ export const runtime = "nodejs";
 export const maxDuration = 120;
 
 const STATE = "backup/state.json";
+const FIRST_MONTH = "2026-11";   // the first month this system holds board data for — nothing to remind about before it
 type State = { months: Record<string, string> };
 const bkkNow = () => new Date(Date.now() + 7 * 3600 * 1000);
 const prevMonth = () => { const n = bkkNow(); const d = new Date(Date.UTC(n.getUTCFullYear(), n.getUTCMonth() - 1, 1)); return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`; };
@@ -34,7 +35,7 @@ export async function GET(req: NextRequest) {
     const state = (await blobGetJson<State>(STATE)) ?? { months: {} };
     if (q.get("state") === "1") {
       const last = prevMonth();
-      return NextResponse.json({ due: supabaseOn() && !state.months[last] ? last : "", last, months: state.months, ready: supabaseOn() }, { headers: { "Cache-Control": "no-store" } });
+      return NextResponse.json({ due: supabaseOn() && last >= FIRST_MONTH && !state.months[last] ? last : "", last, months: state.months, ready: supabaseOn() }, { headers: { "Cache-Control": "no-store" } });
     }
     const month = safeMonth(q.get("month"));
     if (!month) return NextResponse.json({ error: "month=YYYY-MM required" }, { status: 400 });
