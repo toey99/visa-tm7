@@ -5,7 +5,7 @@
 // "Authorization: Bearer <CRON_SECRET>".
 //
 // New system (database): only the pictures and PDFs go that Sunday. The text of a board — who came,
-// passport details, amounts, payment — stays KEEP_TEXT_DAYS days, so an older day can still be
+// passport details, amounts, payment — stays KEEP_TEXT_DAYS (45) days, so an older day can still be
 // looked up and the ledger can still be recomputed from it; it is removed after that.
 import { NextRequest, NextResponse } from "next/server";
 import { blobDelete, blobList } from "@/lib/blob";
@@ -13,7 +13,7 @@ import { supabaseOn } from "@/lib/store-supabase";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
-const KEEP_TEXT_DAYS = 30;
+const KEEP_TEXT_DAYS = 45;   // a full month plus time to take the monthly backup (see /backup)
 
 export async function GET(req: NextRequest) {
   const secret = process.env.CRON_SECRET;

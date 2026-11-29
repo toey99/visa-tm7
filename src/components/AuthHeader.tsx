@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import { useSession, signOut } from "next-auth/react";
 
@@ -33,6 +34,7 @@ export const SECTIONS: Section[] = [
   ] },
   { id: "tools", icon: "🧰", label: "เครื่องมือ", on: "bg-amber-400 text-white", soft: "bg-amber-50", hover: "hover:bg-amber-50", text: "text-amber-600", pages: [
     { href: "/links", label: "🔗 ลิงก์ส่งลูกค้า" },
+    { href: "/backup", label: "💾 สำรองข้อมูล" },
     { href: "/expiry", label: "⏰ ใกล้หมดอายุ" },
     { href: "/overstay", label: "เช็ค Overstay" },
   ] },
@@ -46,6 +48,12 @@ export default function AuthHeader() {
   const { data: session } = useSession();
   const path = usePathname() ?? "";
   const user = session?.user;
+  // monthly backup: from the 1st, a reminder stays on the menu until last month's file has been downloaded
+  const [backupDue, setBackupDue] = useState("");
+  useEffect(() => {
+    if (!user) return;
+    fetch("/api/backup?state=1", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((j: { due?: string } | null) => setBackupDue(j?.due ?? "")).catch(() => undefined);
+  }, [user, path]);
   if (!user) return null;
   const current = SECTIONS.find((s) => s.pages.some((p) => isAt(path, p.href)));
 
@@ -55,6 +63,7 @@ export default function AuthHeader() {
         {/* row 1: sections (desktop) + who is signed in */}
         <div className="mx-auto flex w-full max-w-5xl items-center gap-2 px-3 py-2 sm:px-6">
           <a href="/today" className="shrink-0 rounded-xl bg-slate-900 px-2.5 py-1 text-sm font-extrabold text-white">TM7</a>
+          {backupDue && path !== "/backup" && <a href="/backup" className="shrink-0 rounded-full bg-pink-500 px-2.5 py-0.5 text-xs font-extrabold text-white">💾 ถึงรอบสำรองเดือน {backupDue.slice(5, 7)}/{backupDue.slice(0, 4)}</a>}
           {SITE_LABEL && <span className="shrink-0 rounded-full bg-amber-300 px-2 py-0.5 text-xs font-extrabold text-amber-900">{SITE_LABEL}</span>}
           <nav className="hidden flex-1 items-center gap-1 sm:flex" aria-label="หมวดงาน">
             {SECTIONS.map((s) => (

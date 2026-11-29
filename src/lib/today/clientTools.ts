@@ -86,6 +86,19 @@ export async function buildSimpleXlsx(rows: (string | number | null)[][], sheet:
   return new Blob([out], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
 }
 
+/** A workbook with several sheets (first row of each = headers). */
+export async function buildXlsx(sheets: { name: string; rows: (string | number | null)[][]; widths: number[] }[]): Promise<Blob> {
+  const XLSX = await getXLSX();
+  const wb = XLSX.utils.book_new();
+  for (const s of sheets) {
+    const ws = XLSX.utils.aoa_to_sheet(s.rows as (string | null)[][]);
+    ws["!cols"] = s.widths.map((w) => ({ wch: w }));
+    XLSX.utils.book_append_sheet(wb, ws, s.name.slice(0, 31));
+  }
+  const out = XLSX.write(wb, { bookType: "xlsx", type: "array" });
+  return new Blob([out as BlobPart], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+}
+
 export function downloadBlob(blob: Blob, filename: string) {
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
