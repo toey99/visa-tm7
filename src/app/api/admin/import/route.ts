@@ -28,7 +28,7 @@ export async function POST(req: NextRequest) {
     if (body.cursor) u.searchParams.set("cursor", body.cursor);
     const lr = await fetch(u, { headers: { authorization: `Bearer ${old}`, "x-api-version": "7" }, cache: "no-store" });
     if (!lr.ok) return NextResponse.json({ error: `อ่านรายการจากตัวเก่าไม่ได้ (${lr.status})` }, { status: 502 });
-    const page = (await lr.json()) as { blobs: { url: string; pathname: string; size: number }[]; cursor?: string; hasMore?: boolean };
+    const page = (await lr.json()) as { blobs: { url: string; pathname: string; size: number; uploadedAt?: string }[]; cursor?: string; hasMore?: boolean };
 
     // files already copied (same path and size) are skipped — look them up per top folder of this page
     const have = new Map<string, number>();
@@ -45,8 +45,8 @@ export async function POST(req: NextRequest) {
         if (json) src.searchParams.set("cache", "0");   // the latest write, not the CDN copy
         const r = await fetch(src, { headers: { authorization: `Bearer ${old}` }, cache: "no-store" });
         if (!r.ok) throw new Error(`HTTP ${r.status}`);
-        if (json) await sbPut(b.pathname, await r.text(), "application/json");
-        else await sbPut(b.pathname, await r.blob(), r.headers.get("content-type") || "application/octet-stream");
+        if (json) await sbPut(b.pathname, await r.text(), "application/json", b.uploadedAt);
+        else await sbPut(b.pathname, await r.blob(), r.headers.get("content-type") || "application/octet-stream", b.uploadedAt);
         copied++;
       } catch (e) { failed.push(`${b.pathname}: ${e instanceof Error ? e.message : String(e)}`); }
     });

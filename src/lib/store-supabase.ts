@@ -26,8 +26,9 @@ async function rest(table: "docs" | "files", query: string, init?: RequestInit):
 }
 async function fail(what: string, r: Response): Promise<never> { throw new Error(`Supabase ${what} failed (${r.status}): ${(await r.text()).slice(0, 200)}`); }
 
-export async function sbPut(path: string, body: Blob | ArrayBuffer | string, contentType: string): Promise<BlobInfo> {
-  const now = new Date().toISOString();
+/** `at`: keep an original timestamp (the importer passes the old store's upload time). */
+export async function sbPut(path: string, body: Blob | ArrayBuffer | string, contentType: string, at?: string): Promise<BlobInfo> {
+  const now = at && !Number.isNaN(Date.parse(at)) ? new Date(at).toISOString() : new Date().toISOString();
   if (isJson(path)) {
     const text = typeof body === "string" ? body : await new Response(body).text();
     const r = await rest("docs", "?on_conflict=path", {

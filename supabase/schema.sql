@@ -10,7 +10,7 @@
 
 create table if not exists public.docs (
   path        text primary key,
-  body        jsonb not null,
+  body        json not null,          -- json, not jsonb: documents come back exactly as written (key order included)
   updated_at  timestamptz not null default now()
 );
 create index if not exists docs_path_prefix on public.docs (path text_pattern_ops);
