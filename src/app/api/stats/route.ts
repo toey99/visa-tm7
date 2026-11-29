@@ -1,9 +1,10 @@
 // GET  /api/stats?from=YYYY-MM-DD&to=YYYY-MM-DD  → { pricing, days: DaySummary[], rows?: … }
+// GET  /api/stats?ahead=30                       → { ahead: DaySummary[] }  boards prepared for the coming days
 // POST /api/stats { pricing }                      → saves pricing/config.json
 // POST /api/stats { rebuild: "YYYY-MM-DD" }        → re-snapshots one day from the boards
 // Signed-in users only (proxy).
 import { NextRequest, NextResponse } from "next/server";
-import { addDays, bkkToday, loadPricing, savePricing, snapshotDay, statsRange, summarize } from "@/lib/stats/daily";
+import { addDays, bkkToday, loadPricing, savePricing, snapshotDay, statsAhead, statsRange, summarize } from "@/lib/stats/daily";
 import { withDefaults, type Pricing } from "@/lib/stats/pricing";
 import { jobsInRange } from "@/lib/jobs/store";
 import { extrasInRange } from "@/lib/extras/store";
@@ -17,6 +18,12 @@ const safeDay = (d: unknown) => (typeof d === "string" && /^\d{4}-\d{2}-\d{2}$/.
 export async function GET(req: NextRequest) {
   try {
     const q = req.nextUrl.searchParams;
+    // ?ahead=30 → what is already booked on the boards of the coming days, priced like any other day
+    if (q.get("ahead")) {
+      const pricing = await loadPricing();
+      const ahead = (await statsAhead(Number(q.get("ahead")) || 30)).map((x) => summarize(x, pricing)).filter((d) => d.people > 0);
+      return NextResponse.json({ ahead, today: bkkToday() }, { headers: { "Cache-Control": "no-store" } });
+    }
     const to = safeDay(q.get("to")) ?? bkkToday();
     const from = safeDay(q.get("from")) ?? addDays(to, -29);
     const pricing = await loadPricing();
