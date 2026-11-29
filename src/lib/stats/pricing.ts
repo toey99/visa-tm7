@@ -22,6 +22,8 @@ export type Pricing = {
     overstayBase: number;                  // overstay handling per head
     overstayPerDay: number;                // fine per day (passed on)
     vip: number;
+    transfer: number;                      // 📕 ย้ายเล่ม (stamps to a new passport), charged to an agent
+    transferDirect: number;                // 📕 the same, for a direct customer
     d90: number;
   };
   cost: {
@@ -33,6 +35,7 @@ export type Pricing = {
     cambodia: number;
     overstayPerDay: number;                // the fine we pay at the counter
     vip: number;
+    transfer: number;                      // 📕 paid to the officer per transfer
     d90: number;
   };
   updatedAt?: string;
@@ -60,6 +63,8 @@ export const DEFAULT_PRICING: Pricing = {
     overstayBase: 2000,
     overstayPerDay: 500,
     vip: 500,
+    transfer: 1500,
+    transferDirect: 2000,
     d90: 1000,
   },
   cost: {
@@ -71,6 +76,7 @@ export const DEFAULT_PRICING: Pricing = {
     cambodia: 7500,
     overstayPerDay: 500,  // the fine itself; the 2,000 handling is margin
     vip: 500,
+    transfer: 1000,
     d90: 500,
   },
 };
