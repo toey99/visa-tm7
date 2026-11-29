@@ -2385,7 +2385,7 @@ const SummarySheet = forwardRef<HTMLDivElement, { people: Person[]; meta: DayMet
                   {ov && ov.days > 0 && <span style={{ position: "absolute", bottom: -6, right: -6, background: "#dc2626", color: "#fff", borderRadius: 6, fontSize: 10, fontWeight: 700, padding: "2px 5px" }}>⚠ +{ov.days}</span>}
                   {isRun && carById(f.car) && <span style={{ position: "absolute", top: -6, right: -6, background: carById(f.car)!.accent, color: "#fff", borderRadius: 6, fontSize: 10, fontWeight: 700, padding: "2px 5px", boxShadow: "0 1px 3px rgba(0,0,0,.3)" }}>🚗{f.car}{f.carTrip === "2" ? "·2" : ""}</span>}
                   {isRun && f.cambodia && <span style={{ position: "absolute", top: 18, right: -8, fontSize: 22, lineHeight: 1, filter: "drop-shadow(0 1px 2px rgba(0,0,0,.4))" }}>🐻</span>}
-                  {isSpecialCare(f) && <span title="ดูแลพิเศษ" style={{ position: "absolute", bottom: -12, right: -14, lineHeight: 0, filter: "drop-shadow(0 1px 2px rgba(0,0,0,.35))" }}><SnowmanMark w={42} /></span>}
+                  {isSpecialCare(f) && <span title="ดูแลพิเศษ" style={{ position: "absolute", bottom: -6, left: -7, lineHeight: 0, filter: "drop-shadow(0 1px 2px rgba(0,0,0,.35))" }}><SnowmanMark w={21} /></span>}
                   {!isRun && f.transfer && <span title="ย้ายเล่ม" style={{ position: "absolute", top: -13, right: -13, lineHeight: 0, filter: "drop-shadow(0 1px 2px rgba(0,0,0,.35))" }}><TransferMark w={36} /></span>}
                   {isRun && f.overstay && <span style={{ position: "absolute", top: 44, right: -8, fontSize: 22, lineHeight: 1, filter: "drop-shadow(0 1px 2px rgba(0,0,0,.4))" }}>🐢</span>}
                   {isRun && f.run === "RUN30" && <span style={{ position: "absolute", bottom: -6, left: -6, background: "#ea580c", color: "#fff", borderRadius: 6, fontSize: 10, fontWeight: 700, padding: "2px 5px" }}>+30</span>}
@@ -2525,7 +2525,7 @@ const MoneySheet = forwardRef<HTMLDivElement, { people: Person[]; meta: DayMeta;
                 <div style={{ position: "relative", display: "inline-block" }}>
                   <SummaryPhoto person={p} w={60} h={80} />
                   {f.vip && <span style={{ position: "absolute", top: -14, left: "50%", transform: "translateX(-50%)", lineHeight: 0 }}><Crown w={40} /></span>}
-                  {isSpecialCare(f) && <span style={{ position: "absolute", bottom: -8, right: -10, lineHeight: 0 }}><SnowmanMark w={30} /></span>}
+                  {isSpecialCare(f) && <span style={{ position: "absolute", bottom: -5, left: -6, lineHeight: 0 }}><SnowmanMark w={16} /></span>}
                 </div>
                 <div style={{ fontSize: 17, fontWeight: 800, color: "#0f172a", lineHeight: 1.15, marginTop: 2, overflowWrap: "anywhere" }}>{f.chineseName || f.lastName || "—"}</div>
                 <div style={{ fontSize: 10.5, fontWeight: 700, color: "#475569", lineHeight: 1.15, overflowWrap: "anywhere" }}>{[f.lastName, f.firstName].filter(Boolean).join(" ")}</div>
@@ -2568,7 +2568,7 @@ const MoneySheet = forwardRef<HTMLDivElement, { people: Person[]; meta: DayMeta;
               <div style={{ width: 44, height: 44, flex: "none", borderRadius: "50%", background: o.summaryAccent, color: "#fff", fontSize: 22, fontWeight: 900, display: "flex", alignItems: "center", justifyContent: "center" }}>{no}</div>
               <div style={{ flex: "none", position: "relative" }}>
                 <SummaryPhoto person={p} w={66} h={88} />
-                {isSpecialCare(f) && <span style={{ position: "absolute", bottom: -8, right: -10, lineHeight: 0, filter: "drop-shadow(0 1px 2px rgba(0,0,0,.35))" }}><SnowmanMark w={32} /></span>}
+                {isSpecialCare(f) && <span style={{ position: "absolute", bottom: -5, left: -6, lineHeight: 0, filter: "drop-shadow(0 1px 2px rgba(0,0,0,.35))" }}><SnowmanMark w={16} /></span>}
                 {f.vip && <span style={{ position: "absolute", top: -16, left: "50%", transform: "translateX(-50%)", lineHeight: 0, filter: "drop-shadow(0 2px 2px rgba(0,0,0,.35))" }}><Crown w={46} /></span>}
               </div>
               <div style={{ flex: 1, minWidth: 0 }}>
