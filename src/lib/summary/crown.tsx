@@ -26,3 +26,23 @@ export function Crown({ w = 64 }: { w?: number }) {
     </svg>
   );
 }
+
+// ย้ายเล่ม (stamps moved to a new passport): two passport books and an arrow on a sky-blue disc.
+// Sits on the top-right corner of the photo, so it can share a face with the VIP crown.
+export function TransferMark({ w = 34 }: { w?: number }) {
+  return (
+    <svg width={w} height={w} viewBox="0 0 36 36" xmlns="http://www.w3.org/2000/svg">
+      <circle cx="18" cy="18" r="16" fill="#0ea5e9" stroke="#ffffff" strokeWidth="3" />
+      {/* old book */}
+      <rect x="6" y="11" width="9" height="13" rx="1.6" fill="#9f1239" stroke="#ffffff" strokeWidth="1" />
+      <circle cx="10.5" cy="16.5" r="1.9" fill="none" stroke="#fde68a" strokeWidth="1" />
+      <rect x="8.3" y="20.2" width="4.4" height="1.2" rx="0.6" fill="#fde68a" />
+      {/* new book */}
+      <rect x="21" y="11" width="9" height="13" rx="1.6" fill="#e11d48" stroke="#ffffff" strokeWidth="1" />
+      <circle cx="25.5" cy="16.5" r="1.9" fill="none" stroke="#fde68a" strokeWidth="1" />
+      <rect x="23.3" y="20.2" width="4.4" height="1.2" rx="0.6" fill="#fde68a" />
+      {/* → */}
+      <path d="M15.4 17.5 H20.2 M18.2 15.2 L20.6 17.5 L18.2 19.8" fill="none" stroke="#ffffff" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}

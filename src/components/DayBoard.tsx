@@ -26,7 +26,7 @@ import { daysStore, runStore, type PersonRef } from "@/lib/today/store";
 import RecoverPanel from "@/components/RecoverPanel";
 import RunPlanner from "@/components/RunPlanner";
 import { baseOf, extraOf, groupColor, groupExtra, groupTotal, payGroups, unpaidOf, type PayGroup } from "@/lib/today/groups";
-import { Crown } from "@/lib/summary/crown";
+import { Crown, TransferMark } from "@/lib/summary/crown";
 import { askMessage, transferDocs } from "@/lib/transfer/checklist";
 import { CARS, RUN_SLOTS, carById, carKey, tripTh } from "@/lib/visarun/cars";
 import CarCard, { carCardLang, type CarCardLang } from "@/components/CarCard";
@@ -2371,7 +2371,7 @@ const SummarySheet = forwardRef<HTMLDivElement, { people: Person[]; meta: DayMet
                   {ov && ov.days > 0 && <span style={{ position: "absolute", bottom: -6, right: -6, background: "#dc2626", color: "#fff", borderRadius: 6, fontSize: 10, fontWeight: 700, padding: "2px 5px" }}>⚠ +{ov.days}</span>}
                   {isRun && carById(f.car) && <span style={{ position: "absolute", top: -6, right: -6, background: carById(f.car)!.accent, color: "#fff", borderRadius: 6, fontSize: 10, fontWeight: 700, padding: "2px 5px", boxShadow: "0 1px 3px rgba(0,0,0,.3)" }}>🚗{f.car}{f.carTrip === "2" ? "·2" : ""}</span>}
                   {isRun && f.cambodia && <span style={{ position: "absolute", top: 18, right: -8, fontSize: 22, lineHeight: 1, filter: "drop-shadow(0 1px 2px rgba(0,0,0,.4))" }}>🐻</span>}
-                  {!isRun && f.transfer && <span style={{ position: "absolute", top: -6, right: -8, background: "#0ea5e9", color: "#fff", borderRadius: 6, fontSize: 10, fontWeight: 800, padding: "2px 5px", boxShadow: "0 1px 3px rgba(0,0,0,.3)" }}>📕 ย้ายเล่ม</span>}
+                  {!isRun && f.transfer && <span title="ย้ายเล่ม" style={{ position: "absolute", top: -13, right: -13, lineHeight: 0, filter: "drop-shadow(0 1px 2px rgba(0,0,0,.35))" }}><TransferMark w={36} /></span>}
                   {isRun && f.overstay && <span style={{ position: "absolute", top: 44, right: -8, fontSize: 22, lineHeight: 1, filter: "drop-shadow(0 1px 2px rgba(0,0,0,.4))" }}>🐢</span>}
                   {isRun && f.run === "RUN30" && <span style={{ position: "absolute", bottom: -6, left: -6, background: "#ea580c", color: "#fff", borderRadius: 6, fontSize: 10, fontWeight: 700, padding: "2px 5px" }}>+30</span>}
                   {p.arrived && (
