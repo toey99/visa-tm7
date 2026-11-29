@@ -7,7 +7,7 @@
 //
 //  IT Square    no limit, no passport check · not: India (case), China/Xinjiang
 //  Nonthaburi   no limit, no passport check · takes India + Xinjiang · not: Vietnam
-//  Rayong       not when ผผ.60 / ผผ.30 were already extended twice this year (any office)
+//  Rayong, Chonburi (= VFS Pattaya)  not when ผผ.60 / ผผ.30 were already extended twice this year (any office)
 //  Chiang Saen  run + extension: ผผ.30 never extended, or ผผ.60 · ผผ.30 extended once → run only
 //  Everywhere   blacklist or other records → the officer decides
 import type { OfficeId } from "@/lib/offices";
@@ -37,6 +37,7 @@ export function officeWarnings(office: OfficeId, f: RuleFields, opts: { isRun: b
     if (isIndian(f)) out.push({ level: "stop", text: "พาสอินเดีย เข้าเคสที่ IT ไม่ได้ → ย้ายไปนนทบุรี (ถ้าจะต่อที่ IT ลูกค้าต้องต่อแถวเอง + แสดงตั๋วขากลับ)" });
   }
   if (office === "NONTHABURI" && isVietnamese(f)) out.push({ level: "stop", text: "พาสเวียดนาม ต่อที่นนทบุรีไม่ได้" });
-  if (office === "RAYONG" && exempt(f)) out.push({ level: "check", text: `เช็กพาส: ปี ${opts.year} ต่อ ผผ.60 / ผผ.30 ครบ 2 ครั้งแล้ว (ด่านไหนก็ตาม) → ต่อที่ระยองไม่ได้` });
+  // Chonburi is VFS Pattaya on our boards — same rule as Rayong
+  if ((office === "RAYONG" || office === "VFS_PATTAYA") && exempt(f)) out.push({ level: "check", text: `เช็กพาส: ปี ${opts.year} ต่อ ผผ.60 / ผผ.30 ครบ 2 ครั้งแล้ว (ด่านไหนก็ตาม) → ต่อที่${office === "RAYONG" ? "ระยอง" : "ชลบุรี (VFS พัทยา)"}ไม่ได้` });
   return out;
 }
