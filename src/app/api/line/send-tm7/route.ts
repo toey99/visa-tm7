@@ -42,7 +42,7 @@ export async function POST(req: NextRequest) {
     const name = String(fd.get("name") ?? "").slice(0, 80);
     const cn = String(fd.get("cn") ?? "").slice(0, 20);
     const date = `${day.slice(0, 2)}/${day.slice(2, 4)}/${day.slice(4)}`;
-    const text = `📄 TM7 ${name}${cn ? ` ${cn}` : ""}\n${OFFICES[office as OfficeId].label} · ${date}\n${url}\n(เปิดได้เฉพาะเครื่องที่ login tm7.toyka.net)`;
+    const text = `📄 TM7 ${name}${cn ? ` ${cn}` : ""}\n${OFFICES[office as OfficeId].label} · ${date}\n${url}\n(เปิดได้เฉพาะเครื่องที่ login ${(process.env.PUBLIC_ORIGIN ?? "https://tm7.toyka.net").replace(/^https?:\/\//, "")})`;
 
     const sent: string[] = [];
     let failure = "";
