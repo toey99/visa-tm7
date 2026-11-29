@@ -48,7 +48,7 @@ export function TransferMark({ w = 34 }: { w?: number }) {
 }
 
 // ---------- sub-agents whose customers need special care at the counter ----------
-// A snowman on the bottom-right corner of the photo. Add a sub-agent = add a pattern.
+// A small snowman on the bottom-left corner of the photo (bottom-right is the overstay mark). Add a sub-agent = add a pattern.
 const SPECIAL_SUBS: RegExp[] = [/孙学妹/];
 export const isSpecialCare = (f: { subAgent?: string; agent?: string }) => SPECIAL_SUBS.some((r) => r.test(`${f.subAgent ?? ""} ${f.agent ?? ""}`));
 
