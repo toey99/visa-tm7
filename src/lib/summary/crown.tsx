@@ -46,3 +46,33 @@ export function TransferMark({ w = 34 }: { w?: number }) {
     </svg>
   );
 }
+
+// ---------- sub-agents whose customers need special care at the counter ----------
+// A snowman on the bottom-right corner of the photo. Add a sub-agent = add a pattern.
+const SPECIAL_SUBS: RegExp[] = [/孙学妹/];
+export const isSpecialCare = (f: { subAgent?: string; agent?: string }) => SPECIAL_SUBS.some((r) => r.test(`${f.subAgent ?? ""} ${f.agent ?? ""}`));
+
+export function SnowmanMark({ w = 40 }: { w?: number }) {
+  return (
+    <svg width={w} height={w} viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg">
+      <circle cx="20" cy="20" r="18" fill="#bae6fd" stroke="#ffffff" strokeWidth="3" />
+      {/* body + head */}
+      <circle cx="20" cy="27" r="8" fill="#ffffff" stroke="#7dd3fc" strokeWidth="1" />
+      <circle cx="20" cy="15.5" r="5.8" fill="#ffffff" stroke="#7dd3fc" strokeWidth="1" />
+      {/* hat */}
+      <rect x="15.2" y="5.2" width="9.6" height="5.6" rx="1" fill="#1e293b" />
+      <rect x="12.6" y="10" width="14.8" height="2" rx="1" fill="#1e293b" />
+      <rect x="15.2" y="8.4" width="9.6" height="1.5" fill="#f43f5e" />
+      {/* face */}
+      <circle cx="17.8" cy="14.8" r="0.95" fill="#1e293b" />
+      <circle cx="22.2" cy="14.8" r="0.95" fill="#1e293b" />
+      <path d="M20 16.3 L24.2 17.3 L20 18.2 Z" fill="#fb923c" />
+      {/* scarf */}
+      <path d="M14.8 20.2 Q20 23 25.2 20.2 L25.6 22 Q20 24.8 14.4 22 Z" fill="#f43f5e" />
+      <rect x="22.4" y="21.6" width="2.4" height="5.2" rx="0.8" fill="#f43f5e" />
+      {/* buttons */}
+      <circle cx="19.2" cy="26.6" r="0.95" fill="#1e293b" />
+      <circle cx="19.2" cy="30.2" r="0.95" fill="#1e293b" />
+    </svg>
+  );
+}
