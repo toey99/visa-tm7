@@ -15,7 +15,7 @@ const OLD = "https://blob.vercel-storage.com";
 
 export async function POST(req: NextRequest) {
   try {
-    const old = process.env.OLD_BLOB_READ_WRITE_TOKEN;
+    const old = process.env.OLD_BLOB_READ_WRITE_TOKEN || process.env.OLD_READ_WRITE_TOKEN;   // second name: the old store connected to this project with the prefix "OLD"
     if (!supabaseOn()) return NextResponse.json({ error: "ยังไม่ได้ตั้งค่า SUPABASE_URL / SUPABASE_SECRET_KEY ในโปรเจกต์นี้" }, { status: 400 });
     if (!old) return NextResponse.json({ error: "ยังไม่ได้ตั้งค่า OLD_BLOB_READ_WRITE_TOKEN (กุญแจอ่านของที่เก็บไฟล์ตัวเก่า)" }, { status: 400 });
     const body = (await req.json().catch(() => ({}))) as { prefix?: string; cursor?: string; limit?: number };
