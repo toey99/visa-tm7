@@ -31,6 +31,7 @@ const todo = (id: string, group: string, title: string, titleZh: string, titleEn
 export const DEFAULT_LINKS: LinkItem[] = [
   live("ext-service", "ต่อวีซ่า 30 วัน", "บริการต่อวีซ่า 30 วัน", "签证延期30天服务", "30-day visa extension service", "extendvisa2nd/", "", { pinned: true }),
   live("it-square", "ต่อวีซ่า 30 วัน", "คู่มือเดินทาง IT Square หลักสี่ (K Counter ชั้น 3)", "IT Square 交通指南（3楼 K Counter）", "How to get to IT Square (K Counter, 3rd floor)", "it-square-guide/", "TH/EN/CN", { pinned: true }),
+  { id: "ext-rules", group: "ต่อวีซ่า 30 วัน", title: "เกณฑ์ต่อวีซ่า 30 วัน แยกตามด่าน (รูป)", titleZh: "各移民局续签30天条件一览", titleEn: "30-day extension rules by immigration office", url: "https://tm7.toyka.net/rules/extension-rules.png", langs: "TH/CN", pinned: true, note: "อัปเดต 29/11/2026 — แก้เกณฑ์แล้วเปลี่ยนรูปที่ public/rules/" },
   live("gov-complex", "ต่อวีซ่า 30 วัน", "คู่มือเดินทางศูนย์ราชการ แจ้งวัฒนะ", "政府综合大楼（Chaeng Watthana）交通指南", "How to get to the Government Complex (Chaeng Watthana)", "gov-complex-guide/", "TH/EN/CN"),
   live("visarun", "Visa Run", "Visa Run วันเดียวจบ เชียงราย", "清莱一日往返 Visa Run", "One-day visa run via Chiang Rai", "visarun/", "TH/EN/CN", { pinned: true }),
   live("visarun-trips", "Visa Run", "สรุปตั๋วและกำหนดการเดินทาง Visa Run", "Visa Run 机票与行程", "Visa run flight itinerary", "visarun-trips/", "", { note: "หน้ารวม — ลิงก์ของแต่ละทริปอยู่ข้างใน" }),

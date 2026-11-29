@@ -28,6 +28,7 @@ import RunPlanner from "@/components/RunPlanner";
 import { baseOf, extraOf, groupColor, groupExtra, groupTotal, payGroups, unpaidOf, type PayGroup } from "@/lib/today/groups";
 import { Crown, TransferMark } from "@/lib/summary/crown";
 import { askMessage, transferDocs } from "@/lib/transfer/checklist";
+import { officeWarnings, RULES_IMAGE } from "@/lib/rules/extension";
 import { CARS, RUN_SLOTS, carById, carKey, tripTh } from "@/lib/visarun/cars";
 import CarCard, { carCardLang, type CarCardLang } from "@/components/CarCard";
 import CollectCard from "@/components/CollectCard";
@@ -1432,6 +1433,7 @@ export default function DayBoard({ mode }: { mode: BoardMode }) {
           {pendingCount > 0 && <span className="ml-2 rounded bg-red-100 px-2 py-0.5 text-red-900">ค้าง {pendingCount} คน</span>}
           {active.length > 0 && <span className="ml-2 rounded bg-emerald-50 px-2 py-0.5 text-emerald-900">✅ มาแล้ว {active.filter((p) => p.arrived).length}/{active.length}</span>}
           {isRun && active.length > 0 && <span className="ml-2 rounded bg-indigo-50 px-2 py-0.5 text-indigo-900">🚗 {carsInUse.length} คัน{unassigned.length ? ` · ยังไม่ลงรถ ${unassigned.length}` : ""} · ไปต่อ 30 วัน {active.filter((p) => p.fields.run === "RUN30").length}</span>}
+          {(() => { const n = active.filter((p) => officeWarnings(meta.office, p.fields, { isRun, year: meta.date.slice(-4) }).some((w) => w.level === "stop")).length; return n > 0 ? <span className="ml-2 rounded bg-red-600 px-2 py-0.5 font-bold text-white">⛔ ติดเกณฑ์ด่าน {n} คน</span> : null; })()}
           {status && <span className="ml-3 text-slate-500">{status}</span>}
         </div>
         {picking && (
@@ -1863,6 +1865,8 @@ function PersonCard({
   if (!f.houseNo && !f.province && needsTm7) missing.push("ที่อยู่ (TM30)");
   if (isRun && !f.car) missing.push("รถ");
   const hasSelfie = p.files.some((x) => x.kind === "selfie");
+  // office rules: passports this office will not take, and what to check in the passport first
+  const ruleWarn = officeWarnings(meta.office, f, { isRun, year: meta.date.slice(-4) });
 
   return (
     <section className={`rounded-2xl bg-white p-4 shadow-sm ring-1 ${p.cancelled || p.movedTo ? "opacity-50 ring-slate-200 grayscale" : fine ? "ring-red-300" : "ring-slate-200"}`}>
@@ -1914,6 +1918,14 @@ function PersonCard({
         </div>
       </div>
 
+      {ruleWarn.length > 0 && (
+        <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
+          {ruleWarn.map((w) => (
+            <span key={w.text} className={w.level === "stop" ? "rounded-lg border-2 border-red-400 bg-red-50 px-2.5 py-1 text-sm font-extrabold text-red-800" : "rounded-lg border border-sky-300 bg-sky-50 px-2.5 py-1 font-semibold text-sky-900"}>{w.level === "stop" ? "⛔" : "🔎"} {w.text}</span>
+          ))}
+          <a href={RULES_IMAGE} target="_blank" rel="noreferrer" className="text-slate-500 underline">ดูเกณฑ์ทุกด่าน</a>
+        </div>
+      )}
       {(fine > 0 || missing.length > 0 || !hasSelfie || (ov?.graceUntil && ov.days === 0 && (ov.lateDays ?? 0) > 0)) && (
         <div className="mt-3 flex flex-wrap gap-2 text-xs">
           {fine > 0 && (
