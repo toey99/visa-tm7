@@ -16,7 +16,7 @@ import type { Tm8Data } from "@/lib/tm8/generator";
 
 type Form = {
   writtenAt: string; date: string; yearStyle: "ad" | "be";
-  lastName: string; firstName: string; middleName: string; nationality: string; dateOfBirth: string; placeOfBirth: string; countryOfBirth: string; occupation: string;
+  lastName: string; firstName: string; middleName: string; nationality: string; dateOfBirth: string; placeOfBirth: string; countryOfBirth: string; occupation: string; phone: string;
   houseNo: string; road: string; subDistrict: string; district: string; province: string;
   entry: Tm8Data["entry"]; travelTo: string; leaveDate: string; returnDate: string; transport: string; purpose: string;
   passportCountry: string; passportIssuedAt: string; passportNo: string; passportIssueDate: string; passportExpiryDate: string;
@@ -25,7 +25,7 @@ type Form = {
 const todayIso = () => new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 10);
 const EMPTY: Form = {
   writtenAt: "BANGKOK", date: todayIso(), yearStyle: "ad",
-  lastName: "", firstName: "", middleName: "", nationality: "", dateOfBirth: "", placeOfBirth: "", countryOfBirth: "", occupation: "",
+  lastName: "", firstName: "", middleName: "", nationality: "", dateOfBirth: "", placeOfBirth: "", countryOfBirth: "", occupation: "", phone: "",
   houseNo: "", road: "", subDistrict: "", district: "", province: "",
   entry: "single", travelTo: "", leaveDate: "", returnDate: "", transport: "AIRPLANE", purpose: "",
   passportCountry: "", passportIssuedAt: "", passportNo: "", passportIssueDate: "", passportExpiryDate: "",
@@ -81,7 +81,7 @@ export default function Tm8Page() {
       const payload: Tm8Data = {
         writtenAt: f.writtenAt, date: f.date, buddhistYear: f.yearStyle === "be",
         lastName: f.lastName, firstName: f.firstName, middleName: f.middleName, nationality: f.nationality,
-        dateOfBirth: ddmmyyyyToIso(f.dateOfBirth), placeOfBirth: f.placeOfBirth, countryOfBirth: f.countryOfBirth, occupation: f.occupation,
+        dateOfBirth: ddmmyyyyToIso(f.dateOfBirth), placeOfBirth: f.placeOfBirth, countryOfBirth: f.countryOfBirth, occupation: f.occupation, phone: f.phone,
         houseNo: f.houseNo, road: f.road, subDistrict: f.subDistrict, district: f.district, province: f.province,
         entry: f.entry, travelTo: f.travelTo, leaveDate: f.leaveDate, returnDate: f.returnDate, transport: f.transport, purpose: f.purpose,
         passportCountry: f.passportCountry, passportIssuedAt: f.passportIssuedAt, passportNo: f.passportNo,
@@ -143,6 +143,7 @@ export default function Tm8Page() {
             {field("สถานที่เกิด", "placeOfBirth")}
             {field("ประเทศที่เกิด", "countryOfBirth", "CHINA")}
             {field("อาชีพ", "occupation", "BUSINESS", "tm8-occ")}
+            <label className="block text-xs text-slate-600">เบอร์โทรผู้ยื่น (พิมพ์ใต้กรอบรูป)<input type="tel" inputMode="tel" className={inp} value={f.phone} placeholder="0812345678" onChange={(e) => set("phone", e.target.value)} /></label>
           </div>
         </section>
 

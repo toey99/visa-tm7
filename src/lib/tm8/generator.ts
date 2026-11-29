@@ -42,6 +42,7 @@ export type Tm8Data = {
   visaIssueDate?: string;       // ISO
   arrivalDate?: string;         // ISO
   admittedUntil?: string;       // ISO
+  phone?: string;               // applicant's phone, written under the photo box on page 2
 };
 
 const PAGE_H = 841.92;
@@ -57,6 +58,7 @@ const TEXT = {
   travelTo: [0, 270, 551, 532], transport: [0, 100, 247, 598.5], purpose: [0, 271, 410, 598.5],
   passportCountry: [0, 101, 209, 706.5], passportIssuedAt: [0, 241, 333, 706.5], passportNo: [0, 355, 438, 706.5],
   visaIssuedAt: [1, 102, 257, 202.5], visaOther: [1, 176, 420, 166],
+  phone: [1, 40, 183, 519],    // not a blank on the form: centred under the photo box (62–161 × 379–505)
 } as const satisfies Record<string, Run>;
 // each date = [day, month, year] runs
 const DATES = {
@@ -135,5 +137,7 @@ export async function generateTm8Pdf(data: Tm8Data): Promise<Uint8Array> {
   if (data.entry) tick(TICKS[data.entry]);
   if (data.visaCategory) tick(TICKS[data.visaCategory]);
   if (data.visaCategory === "other") put(TEXT.visaOther, up(data.visaOther));
+  const phone = (data.phone ?? "").trim();
+  if (phone) put(TEXT.phone, `TEL. ${phone}`);
   return doc.save();
 }
