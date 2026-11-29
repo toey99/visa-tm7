@@ -79,6 +79,5 @@ export function filingSets(c: TransferCase, withExtension: boolean): FilingSet[]
   return [one, two];
 }
 
-/** What the card hands to the cover sheet page (kept in localStorage for the new tab, never in the URL). */
+/** Whose case the cover sheet is for. */
 export type SheetJob = { case: TransferCase; withExtension: boolean; name: string; cn: string; passportNo: string; oldPassportNo: string; date: string; office: string; agent: string };
-export const SHEET_KEY = "tm7-transfer-sheet";

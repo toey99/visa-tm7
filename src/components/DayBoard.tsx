@@ -27,7 +27,7 @@ import RecoverPanel from "@/components/RecoverPanel";
 import RunPlanner from "@/components/RunPlanner";
 import { baseOf, extraOf, groupColor, groupExtra, groupTotal, payGroups, unpaidOf, type PayGroup } from "@/lib/today/groups";
 import { Crown } from "@/lib/summary/crown";
-import { askMessage, SHEET_KEY, transferDocs, type SheetJob } from "@/lib/transfer/checklist";
+import { askMessage, transferDocs } from "@/lib/transfer/checklist";
 import { CARS, RUN_SLOTS, carById, carKey, tripTh } from "@/lib/visarun/cars";
 import CarCard, { carCardLang, type CarCardLang } from "@/components/CarCard";
 import CollectCard from "@/components/CollectCard";
@@ -477,7 +477,32 @@ export default function DayBoard({ mode }: { mode: BoardMode }) {
   }
 
   // ---------- TM.7 ----------
+  /**
+   * The person's printed packet. Normally the TM.7 set (with the TM.30 receipt). For a ย้ายเล่ม case,
+   * one file in filing order: cover sheet (papers to check off) → transfer form → TM.30 → the TM.7 set
+   * with its own TM.30 — or, for a transfer on its own, a second TM.30 instead of the TM.7 set.
+   */
   async function generateTm7(p: Person): Promise<Blob> {
+    const f = p.fields;
+    const transfer = !isRun && f.transfer ? f.transfer : "";
+    const wantTm7 = OFFICES[meta.office].generator !== "none" && !(transfer && f.transferOnly);
+    const tm7 = wantTm7 ? await generateTm7Only(p) : null;
+    if (!transfer) { if (!tm7) throw new Error("หน้างานนี้ไม่มีแบบฟอร์ม TM7"); return tm7; }
+    const res = await fetch("/api/transfer", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({
+      kind: transfer, date: ddmmyyyyToIso(meta.date), writtenAt: "BANGKOK",
+      title: f.title, firstName: f.firstName, lastName: f.lastName, nationality: f.nationality, dateOfBirth: ddmmyyyyToIso(f.dateOfBirth),
+      passportNo: f.passportNo, passportIssuedAt: f.passportIssuedAt, passportIssueDate: ddmmyyyyToIso(f.passportIssueDate), passportExpiryDate: ddmmyyyyToIso(f.passportExpiryDate),
+      oldPassportNo: f.oldPassportNo, oldPassportIssuedAt: f.oldPassportIssuedAt, oldPassportIssueDate: ddmmyyyyToIso(f.oldPassportIssueDate ?? ""), oldPassportExpiryDate: ddmmyyyyToIso(f.oldPassportExpiryDate ?? ""),
+      reason: f.transferReason || TRANSFER_REASON,
+      arrivalDate: ddmmyyyyToIso(f.arrivalDate), arrivedBy: f.arrivedBy, portOfArrival: f.portOfArrival, flightNo: f.arrFlight, lastPort: f.lastPort || f.fromCountry, visaType: f.visaType,
+      sheet: { withExtension: !f.transferOnly, name: [f.lastName, f.firstName].filter(Boolean).join(" "), date: meta.date, office: OFFICES[meta.office].label, agent: f.agent ?? "" },
+    }) });
+    if (!res.ok) { const j = (await res.json().catch(() => ({}))) as { error?: string }; throw new Error(j.error || `ฟอร์มย้ายเล่ม: HTTP ${res.status}`); }
+    const pack = await res.blob();
+    const tm30 = p.files.find((x) => x.kind === "tm30" && x.mime === "application/pdf")?.blob;
+    return mergePdfs([pack, ...(tm30 ? [tm30] : []), ...(tm7 ? [tm7] : tm30 ? [tm30] : [])]);
+  }
+  async function generateTm7Only(p: Person): Promise<Blob> {
     const f = p.fields;
     const payload: Tm7FormData = {
       title: f.title,
@@ -566,7 +591,7 @@ export default function DayBoard({ mode }: { mode: BoardMode }) {
 
   // Which people need a TM.7 packet: everyone on the extension board (when the
   // office has a generator); on the visa-run board only "run + 30 days".
-  const needsTm7 = (p: Person) => OFFICES[meta.office].generator !== "none" && (!isRun || p.fields.run === "RUN30");
+  const needsTm7 = (p: Person) => (OFFICES[meta.office].generator !== "none" && (!isRun || p.fields.run === "RUN30")) || (!isRun && !!p.fields.transfer);   // a ย้ายเล่ม case always has a packet
 
   // Day outputs (TM7 packet, TM30 Excel, photo sheet, zip) are cut into
   // batches of at most BATCH people, in board order, so a big day prints and
@@ -1826,30 +1851,6 @@ function PersonCard({
     catch { setTfError(`คัดลอกอัตโนมัติไม่ได้ — ข้อความ:\n${text}`); }
     setTimeout(() => setTfNote(""), 2500);
   }
-  /** The cover sheet (papers in filing order) for this case, in a new tab. The case travels in localStorage, not in the address. */
-  function openSheet() {
-    if (!f.transfer) return;
-    const job: SheetJob = { case: f.transfer, withExtension: !f.transferOnly, name: [f.lastName, f.firstName].filter(Boolean).join(" "), cn: f.chineseName, passportNo: f.passportNo, oldPassportNo: f.oldPassportNo ?? "", date: meta.date, office: OFFICES[meta.office].label, agent: f.agent ?? "" };
-    try { localStorage.setItem(SHEET_KEY, JSON.stringify(job)); } catch { /* the sheet page says so */ }
-    window.open("/transfer-sheet", "_blank");
-  }
-  /** The filled form for this case (lost: Lost or stolen passport form · cancel: Transfer stamp to new passport form). */
-  async function printTransfer() {
-    setTfBusy("กำลังทำฟอร์ม…"); setTfError("");
-    try {
-      const res = await fetch("/api/transfer", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({
-        kind: f.transfer, date: ddmmyyyyToIso(meta.date), writtenAt: "BANGKOK",
-        title: f.title, firstName: f.firstName, lastName: f.lastName, nationality: f.nationality, dateOfBirth: ddmmyyyyToIso(f.dateOfBirth),
-        passportNo: f.passportNo, passportIssuedAt: f.passportIssuedAt, passportIssueDate: ddmmyyyyToIso(f.passportIssueDate), passportExpiryDate: ddmmyyyyToIso(f.passportExpiryDate),
-        oldPassportNo: f.oldPassportNo, oldPassportIssuedAt: f.oldPassportIssuedAt, oldPassportIssueDate: ddmmyyyyToIso(f.oldPassportIssueDate ?? ""), oldPassportExpiryDate: ddmmyyyyToIso(f.oldPassportExpiryDate ?? ""),
-        reason: f.transferReason || TRANSFER_REASON,
-        arrivalDate: ddmmyyyyToIso(f.arrivalDate), arrivedBy: f.arrivedBy, portOfArrival: f.portOfArrival, flightNo: f.arrFlight, lastPort: f.lastPort || f.fromCountry, visaType: f.visaType,
-      }) });
-      if (!res.ok) { const j = (await res.json().catch(() => ({}))) as { error?: string }; throw new Error(j.error || `HTTP ${res.status}`); }
-      downloadBlob(await res.blob(), `ย้ายเล่ม-${f.transfer === "lost" ? "แจ้งเล่มหาย" : "ย้ายตราประทับ"}-${[f.lastName, f.firstName].filter(Boolean).join("_") || p.id}.pdf`);
-    } catch (e) { setTfError(e instanceof Error ? e.message : String(e)); }
-    setTfBusy("");
-  }
 
   // overstay: appointment date after "admitted until"
   const ov = overstayInfo(f.arrivalDate, f.admittedUntil, f.visaType, meta.date, holidays, !isRun);
@@ -1945,8 +1946,7 @@ function PersonCard({
               <label className="ml-1 flex items-center gap-1.5 text-sm font-semibold text-slate-700">
                 <input type="checkbox" className="h-4 w-4 accent-sky-600" checked={!!f.transferOnly} onChange={(e) => set("transferOnly", e.target.checked)} />ย้ายเล่มอย่างเดียว (ไม่ต่อ 30 วัน)
               </label>
-              <button type="button" onClick={openSheet} className="ml-auto rounded-lg bg-white px-3 py-1.5 text-sm font-bold text-sky-700 ring-1 ring-sky-300 hover:bg-sky-50" title="ใบปะหน้า: เอกสารทั้งสองชุดเรียงตามลำดับ พร้อมช่องติ๊ก">📋 ใบจัดเอกสาร</button>
-              <button type="button" disabled={busy || !!tfBusy} onClick={() => void printTransfer()} className=" rounded-lg bg-sky-600 px-3 py-1.5 text-sm font-extrabold text-white disabled:opacity-50">{tfBusy || `🖨 ฟอร์ม${lost ? "แจ้งเล่มหาย" : "ย้ายตราประทับ"}`}</button>
+              <button type="button" disabled={busy || !!tfBusy} onClick={onTm7} className="ml-auto rounded-lg bg-sky-600 px-3 py-1.5 text-sm font-extrabold text-white disabled:opacity-50" title={`ไฟล์เดียว เรียงตามลำดับ: ใบจัดเอกสาร → ฟอร์ม${lost ? "แจ้งเล่มหาย" : "ย้ายตราประทับ"} → TM30 → ${f.transferOnly ? "TM30 ใบที่ 2" : "TM7 พร้อม TM30"}`}>{tfBusy || "🖨 พิมพ์ชุดย้ายเล่ม"}</button>
             </div>
             {exempt30 && f.transferOnly && <div className="mt-2 rounded-lg border border-red-300 bg-red-50 px-2.5 py-1 text-xs font-semibold text-red-800">⚠ วีซ่า ผผ.30 ต้องต่อ 30 วันพร้อมกับย้ายเล่ม — เอาติ๊ก "ย้ายเล่มอย่างเดียว" ออก</div>}
             {tfError && <div className="mt-2 whitespace-pre-wrap rounded-lg border border-red-300 bg-red-50 px-2.5 py-1 text-xs text-red-800">{tfError}</div>}
@@ -1990,6 +1990,7 @@ function PersonCard({
               )}
             </div>
             <div className="mt-1.5 text-[11px] text-slate-500">
+              ปุ่มพิมพ์ให้ไฟล์เดียว: ใบจัดเอกสาร → ฟอร์มย้ายเล่ม → TM30 → {f.transferOnly ? "TM30 ใบที่ 2" : "ชุด TM7 พร้อม TM30"} (ปุ่ม “TM7 PDF” และ “TM7 ทุกคน” ก็ได้ชุดเดียวกัน) ·{" "}
               {lost ? "ฟอร์มใช้วันเข้าเมือง ด่าน/สนามบิน วิธีเดินทาง และประเภทวีซ่าจากช่องด้านล่าง — กรอกจาก TDAC เพราะไม่มีตราในเล่ม" : "ข้อมูลเล่มใหม่มาจากช่องพาสปอร์ตของการ์ดนี้ · แนบรูปเล่มเก่าที่ป้าย ＋ ระบบจะอ่านเลขและวันที่ให้"}
               {formMissing.length > 0 && <span className="ml-1 font-semibold text-amber-700">· ฟอร์มยังขาด: {formMissing.join(", ")}</span>}
             </div>

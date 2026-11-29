@@ -1,7 +1,11 @@
 // POST /api/transfer  (JSON TransferData) → the filled ย้ายเล่ม form as application/pdf
+// With `sheet: SheetJob` the black-and-white cover sheet (papers in filing order) comes first, in the same PDF.
 // kind "lost" = Lost or stolen passport form · kind "cancel" = Transfer stamp to new passport form
 import { NextRequest, NextResponse } from "next/server";
+import { PDFDocument } from "pdf-lib";
 import { generateTransferPdf, type TransferData } from "@/lib/transfer/generator";
+import { generateTransferSheetPdf } from "@/lib/transfer/sheet";
+import type { SheetJob } from "@/lib/transfer/checklist";
 
 export const runtime = "nodejs";
 const s = (v: unknown, max = 120) => String(v ?? "").trim().slice(0, max);
@@ -20,7 +24,14 @@ export async function POST(req: NextRequest) {
       arrivalDate: iso(b.arrivalDate), arrivedBy: s(b.arrivedBy, 30), portOfArrival: s(b.portOfArrival, 40), flightNo: s(b.flightNo, 12), lastPort: s(b.lastPort, 60), visaType: s(b.visaType, 20),
     };
     if (!data.lastName && !data.firstName) return NextResponse.json({ error: "ยังไม่มีชื่อบนการ์ด" }, { status: 400 });
-    const pdf = await generateTransferPdf(data);
+    let pdf = await generateTransferPdf(data);
+    const sh = b.sheet as Partial<SheetJob> | undefined;
+    if (sh && typeof sh === "object") {
+      const sheet = await generateTransferSheetPdf({ case: data.kind, withExtension: sh.withExtension !== false, name: s(sh.name), cn: "", passportNo: data.passportNo, oldPassportNo: data.oldPassportNo ?? "", date: s(sh.date, 12), office: s(sh.office, 40), agent: s(sh.agent, 40) });
+      const out = await PDFDocument.create();
+      for (const part of [sheet, pdf]) { const src = await PDFDocument.load(part); (await out.copyPages(src, src.getPageIndices())).forEach((pg) => out.addPage(pg)); }
+      pdf = await out.save();
+    }
     return new NextResponse(Buffer.from(pdf), { headers: { "Content-Type": "application/pdf", "Content-Disposition": `inline; filename="transfer-${data.kind}.pdf"`, "Cache-Control": "no-store" } });
   } catch (e) {
     return NextResponse.json({ error: e instanceof Error ? e.message : "transfer form failed" }, { status: 500 });
