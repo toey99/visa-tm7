@@ -29,6 +29,7 @@ import { baseOf, extraOf, groupColor, groupExtra, groupTotal, payGroups, unpaidO
 import { Crown, TransferMark } from "@/lib/summary/crown";
 import { askMessage, transferDocs } from "@/lib/transfer/checklist";
 import { officeWarnings, RULES_IMAGE } from "@/lib/rules/extension";
+import { runAgentTheme } from "@/lib/summary/agentTheme";
 import { CARS, RUN_SLOTS, carById, carKey, tripTh } from "@/lib/visarun/cars";
 import CarCard, { carCardLang, type CarCardLang } from "@/components/CarCard";
 import CollectCard from "@/components/CollectCard";
@@ -2312,22 +2313,23 @@ const SummarySheet = forwardRef<HTMLDivElement, { people: Person[]; meta: DayMet
   const waitingN = collect.filter((p) => p.fields.paidHow === "waiting").length;
   const waitingSum = collect.filter((p) => p.fields.paidHow === "waiting").reduce((s, p) => s + (Number(p.fields.amount) || 0), 0);
   const overstays = people.filter((p) => (overstayInfo(p.fields.arrivalDate, p.fields.admittedUntil, p.fields.visaType, meta.date, undefined, !isRun)?.days ?? 0) > 0).length;
-  const accent = o.summaryAccent;
+  const theme = isRun ? runAgentTheme(agentFilter) : null;   // an agent's own look on the visa-run sheet
+  const accent = theme?.accent ?? o.summaryAccent;
   const font = "system-ui, 'Noto Sans Thai', 'Noto Sans SC', 'Segoe UI Emoji', 'Apple Color Emoji', sans-serif";
   const cols = shown.length <= 6 ? 6 : 8;
   // 8 columns need more room: the name + payment pill under a 90px photo
   // overflow a 900px sheet, so widen it instead of shrinking the cards
   const sheetW = cols === 8 ? 1040 : 900;
   return (
-    <div ref={ref} style={{ width: sheetW, padding: 22, background: o.summaryBg, fontFamily: font, position: "relative" }}>
+    <div ref={ref} style={{ width: sheetW, padding: 22, background: theme?.bg ?? o.summaryBg, fontFamily: font, position: "relative", boxSizing: "border-box", border: theme?.frame, borderRadius: theme ? 22 : undefined, overflow: theme ? "hidden" : undefined }}>
       {/* soft decorative circles */}
       <div style={{ position: "absolute", right: -60, top: -60, width: 220, height: 220, borderRadius: "50%", background: accent, opacity: 0.08 }} />
       <div style={{ position: "absolute", left: -40, bottom: -70, width: 180, height: 180, borderRadius: "50%", background: accent, opacity: 0.06 }} />
 
       {/* header band */}
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", background: accent, color: "#fff", borderRadius: 14, padding: "12px 18px", boxShadow: "0 4px 14px rgba(0,0,0,.15)", position: "relative" }}>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", background: theme?.header ?? accent, color: "#fff", borderRadius: theme ? 22 : 14, padding: "12px 18px", boxShadow: "0 4px 14px rgba(0,0,0,.15)", position: "relative" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-          <div style={{ fontSize: 34, lineHeight: 1 }}>{o.emoji}</div>
+          <div style={{ fontSize: 34, lineHeight: 1 }}>{theme?.emoji ?? o.emoji}</div>
           <div>
             <div style={{ fontSize: 22, fontWeight: 800, letterSpacing: 0.3, lineHeight: 1.1 }}>{isRun ? `🚗 VISA RUN · ${o.summaryTitle}` : o.summaryTitle}{agentFilter ? <span style={{ marginLeft: 10, fontSize: 15, fontWeight: 700, background: "rgba(255,255,255,.22)", borderRadius: 8, padding: "2px 10px", verticalAlign: "middle" }}>🏢 {agentFilter}</span> : null}</div>
             <div style={{ fontSize: 12, opacity: 0.9, marginTop: 3 }}>{isRun ? `รอบ${runSlot?.th ?? ""}${meta.flight ? ` · ✈ ${meta.flight}` : ""}${meta.landTime ? ` ลง ${meta.landTime}` : ""}${meta.returnBy ? ` · กลับถึงสนามบินก่อน ${meta.returnBy}` : ""}` : `${o.subtitle}${o.generator !== "none" ? ` · ต่อวีซ่า ${meta.extensionDays} วัน` : ""}`}</div>
