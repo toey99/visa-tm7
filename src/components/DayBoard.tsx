@@ -2385,7 +2385,7 @@ const SummarySheet = forwardRef<HTMLDivElement, { people: Person[]; meta: DayMet
                   {ov && ov.days > 0 && <span style={{ position: "absolute", bottom: -6, right: -6, background: "#dc2626", color: "#fff", borderRadius: 6, fontSize: 10, fontWeight: 700, padding: "2px 5px" }}>⚠ +{ov.days}</span>}
                   {isRun && carById(f.car) && <span style={{ position: "absolute", top: -6, right: -6, background: carById(f.car)!.accent, color: "#fff", borderRadius: 6, fontSize: 10, fontWeight: 700, padding: "2px 5px", boxShadow: "0 1px 3px rgba(0,0,0,.3)" }}>🚗{f.car}{f.carTrip === "2" ? "·2" : ""}</span>}
                   {isRun && f.cambodia && <span style={{ position: "absolute", top: 18, right: -8, fontSize: 22, lineHeight: 1, filter: "drop-shadow(0 1px 2px rgba(0,0,0,.4))" }}>🐻</span>}
-                  {isSpecialCare(f) && <span title="ดูแลพิเศษ" style={{ position: "absolute", bottom: -6, left: -7, lineHeight: 0, filter: "drop-shadow(0 1px 2px rgba(0,0,0,.35))" }}><SnowmanMark w={21} /></span>}
+                  {isSpecialCare(f) && <span style={{ position: "absolute", bottom: -6, left: -7, lineHeight: 0, filter: "drop-shadow(0 1px 2px rgba(0,0,0,.35))" }}><SnowmanMark w={21} /></span>}
                   {!isRun && f.transfer && <span title="ย้ายเล่ม" style={{ position: "absolute", top: -13, right: -13, lineHeight: 0, filter: "drop-shadow(0 1px 2px rgba(0,0,0,.35))" }}><TransferMark w={36} /></span>}
                   {isRun && f.overstay && <span style={{ position: "absolute", top: 44, right: -8, fontSize: 22, lineHeight: 1, filter: "drop-shadow(0 1px 2px rgba(0,0,0,.4))" }}>🐢</span>}
                   {isRun && f.run === "RUN30" && <span style={{ position: "absolute", bottom: -6, left: -6, background: "#ea580c", color: "#fff", borderRadius: 6, fontSize: 10, fontWeight: 700, padding: "2px 5px" }}>+30</span>}
@@ -2432,7 +2432,6 @@ const SummarySheet = forwardRef<HTMLDivElement, { people: Person[]; meta: DayMet
           {received > 0 && <span style={pill("#d2f4dd", "#14532d", 13)}>💵 รับแล้ว {received.toLocaleString()} บาท</span>}
           {collect.length === 0 && people.length > 0 && <span style={pill("#d2f4dd", "#14532d", 13)}>✅ ไม่มีรายการเก็บเงิน</span>}
           {overstays > 0 && <span style={pill("#fee2e2", "#991b1b", 13)}>⚠ overstay {overstays} คน</span>}
-          {people.some((p) => isSpecialCare(p.fields)) && <span style={{ ...pill("#e0f2fe", "#075985", 13), display: "inline-flex", alignItems: "center", gap: 4 }}><SnowmanMark w={18} /> ดูแลพิเศษ {people.filter((p) => isSpecialCare(p.fields)).length} คน</span>}
           {!isRun && people.some((p) => p.fields.transfer) && <span style={pill("#bae6fd", "#0c4a6e", 13)}>📕 ย้ายเล่ม {people.filter((p) => p.fields.transfer).length} คน</span>}
           {people.some((p) => p.fields.vip) && <span style={pill("#fde047", "#713f12", 13)}>👑 VIP {people.filter((p) => p.fields.vip).length} คน · +{(people.filter((p) => p.fields.vip).length * 500).toLocaleString()} บาท</span>}
           {isRun && <span style={pill("#e0e7ff", "#3730a3", 13)}>🚗 {CARS.filter((c) => people.some((p) => p.fields.car === c.id)).length} คัน</span>}
