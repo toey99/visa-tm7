@@ -27,6 +27,7 @@ import RecoverPanel from "@/components/RecoverPanel";
 import RunPlanner from "@/components/RunPlanner";
 import { baseOf, extraOf, groupColor, groupExtra, groupTotal, payGroups, unpaidOf, type PayGroup } from "@/lib/today/groups";
 import { Crown } from "@/lib/summary/crown";
+import { askMessage, SHEET_KEY, transferDocs, type SheetJob } from "@/lib/transfer/checklist";
 import { CARS, RUN_SLOTS, carById, carKey, tripTh } from "@/lib/visarun/cars";
 import CarCard, { carCardLang, type CarCardLang } from "@/components/CarCard";
 import CollectCard from "@/components/CollectCard";
@@ -1741,7 +1742,7 @@ export default function DayBoard({ mode }: { mode: BoardMode }) {
 // =============================================================
 
 const TRANSFER_REASON = "OLD PASSPORT WAS CANCELLED BY THE EMBASSY AND A NEW PASSPORT WAS ISSUED";
-const KIND_LABEL: Record<DocType, string> = { passport: "พาสปอร์ต", stamp: "ตราเข้าเมือง", selfie: "เซลฟี่", tm30: "TM30", other: "อื่น ๆ", oldPassport: "พาสปอร์ตเล่มเก่า", embassy: "หนังสือสถานทูต", police: "บันทึกประจำวัน (ตำรวจ)", tdac: "TDAC ขาเข้า" };
+const KIND_LABEL: Record<DocType, string> = { passport: "พาสปอร์ต", stamp: "ตราเข้าเมือง", selfie: "เซลฟี่", tm30: "TM30", other: "อื่น ๆ", oldPassport: "พาสปอร์ตเล่มเก่า", embassy: "หนังสือสถานทูต", police: "บันทึกประจำวัน (ตำรวจ)", tdac: "TDAC ขาเข้า", newPage2: "เล่มใหม่ หน้า 2", oldCancel: "เล่มเก่า หน้า Cancel 4–5" };
 
 function PersonCard({
   person: p, people, meta, onChange, onRemove, onTm7, onTm7Line, lineBusy, onPhoto, onCollect, onBill, onCrop, onUseAsPhoto, onMoveDay, onMoveOffice, onToggleArrived, picked, onTogglePick, onOverstayCalc, onToggleCancelled, clothes, onMoveFile, holidays, busy, mode, needsTm7,
@@ -1814,6 +1815,23 @@ function PersonCard({
       onChange({ ...p, fields, files: [...p.files, doc] });
     } catch (e) { setTfError(e instanceof Error ? e.message : String(e)); }
     setTfBusy("");
+  }
+  const [tfNote, setTfNote] = useState("");
+  /** Copy the "please send these" message — everything, or only the kinds that have not arrived. */
+  async function copyAsk(lang: "th" | "zh", missingOnly: boolean) {
+    if (!f.transfer) return;
+    const missing = transferDocs(f.transfer).map((d) => d.kind).filter((k) => !p.files.some((x) => x.kind === k));
+    const text = askMessage(f.transfer, lang, missingOnly ? missing : null);
+    try { await navigator.clipboard.writeText(text); setTfNote("คัดลอกแล้ว ✓"); setTfError(""); }
+    catch { setTfError(`คัดลอกอัตโนมัติไม่ได้ — ข้อความ:\n${text}`); }
+    setTimeout(() => setTfNote(""), 2500);
+  }
+  /** The cover sheet (papers in filing order) for this case, in a new tab. The case travels in localStorage, not in the address. */
+  function openSheet() {
+    if (!f.transfer) return;
+    const job: SheetJob = { case: f.transfer, withExtension: !f.transferOnly, name: [f.lastName, f.firstName].filter(Boolean).join(" "), cn: f.chineseName, passportNo: f.passportNo, oldPassportNo: f.oldPassportNo ?? "", date: meta.date, office: OFFICES[meta.office].label, agent: f.agent ?? "" };
+    try { localStorage.setItem(SHEET_KEY, JSON.stringify(job)); } catch { /* the sheet page says so */ }
+    window.open("/transfer-sheet", "_blank");
   }
   /** The filled form for this case (lost: Lost or stolen passport form · cancel: Transfer stamp to new passport form). */
   async function printTransfer() {
@@ -1913,9 +1931,7 @@ function PersonCard({
       {/* ย้ายเล่ม: which case, the old passport, the papers it needs, the form */}
       {!isRun && f.transfer && (() => {
         const lost = f.transfer === "lost";
-        const need: { kind: DocType; label: string }[] = lost
-          ? [{ kind: "embassy", label: "หนังสือสถานทูต" }, { kind: "police", label: "บันทึกประจำวัน (ตำรวจ)" }, { kind: "passport", label: "พาสปอร์ตเล่มใหม่" }, { kind: "tdac", label: "TDAC ขาเข้า" }, { kind: "selfie", label: "เซลฟี่" }, { kind: "tm30", label: "TM30" }]
-          : [{ kind: "embassy", label: "หนังสือสถานทูต" }, { kind: "oldPassport", label: "พาสปอร์ตเล่มเก่า" }, { kind: "stamp", label: "ตราเข้าเมือง (เล่มเก่า)" }, { kind: "passport", label: "พาสปอร์ตเล่มใหม่" }, { kind: "selfie", label: "เซลฟี่" }, { kind: "tm30", label: "TM30" }];
+        const need = transferDocs(lost ? "lost" : "cancel").map((d) => ({ kind: d.kind, label: d.th }));
         const has = (k: DocType) => p.files.some((x) => x.kind === k);
         const exempt30 = /ผผ\.?\s*30/.test(f.visaType || "");
         const formMissing = [!f.oldPassportNo ? "เลขเล่มเก่า" : "", lost && !f.arrivalDate ? "วันเข้าเมือง" : "", lost && !f.portOfArrival ? "ด่าน/สนามบิน" : "", !lost && !f.passportNo ? "เลขเล่มใหม่" : ""].filter(Boolean);
@@ -1929,10 +1945,11 @@ function PersonCard({
               <label className="ml-1 flex items-center gap-1.5 text-sm font-semibold text-slate-700">
                 <input type="checkbox" className="h-4 w-4 accent-sky-600" checked={!!f.transferOnly} onChange={(e) => set("transferOnly", e.target.checked)} />ย้ายเล่มอย่างเดียว (ไม่ต่อ 30 วัน)
               </label>
-              <button type="button" disabled={busy || !!tfBusy} onClick={() => void printTransfer()} className="ml-auto rounded-lg bg-sky-600 px-3 py-1.5 text-sm font-extrabold text-white disabled:opacity-50">{tfBusy || `🖨 ฟอร์ม${lost ? "แจ้งเล่มหาย" : "ย้ายตราประทับ"}`}</button>
+              <button type="button" onClick={openSheet} className="ml-auto rounded-lg bg-white px-3 py-1.5 text-sm font-bold text-sky-700 ring-1 ring-sky-300 hover:bg-sky-50" title="ใบปะหน้า: เอกสารทั้งสองชุดเรียงตามลำดับ พร้อมช่องติ๊ก">📋 ใบจัดเอกสาร</button>
+              <button type="button" disabled={busy || !!tfBusy} onClick={() => void printTransfer()} className=" rounded-lg bg-sky-600 px-3 py-1.5 text-sm font-extrabold text-white disabled:opacity-50">{tfBusy || `🖨 ฟอร์ม${lost ? "แจ้งเล่มหาย" : "ย้ายตราประทับ"}`}</button>
             </div>
             {exempt30 && f.transferOnly && <div className="mt-2 rounded-lg border border-red-300 bg-red-50 px-2.5 py-1 text-xs font-semibold text-red-800">⚠ วีซ่า ผผ.30 ต้องต่อ 30 วันพร้อมกับย้ายเล่ม — เอาติ๊ก "ย้ายเล่มอย่างเดียว" ออก</div>}
-            {tfError && <div className="mt-2 rounded-lg border border-red-300 bg-red-50 px-2.5 py-1 text-xs text-red-800">{tfError}</div>}
+            {tfError && <div className="mt-2 whitespace-pre-wrap rounded-lg border border-red-300 bg-red-50 px-2.5 py-1 text-xs text-red-800">{tfError}</div>}
             <div className="mt-2 flex flex-wrap gap-1.5 text-xs">
               {need.map((n) => has(n.kind)
                 ? <span key={n.kind} className="rounded-full bg-emerald-100 px-2.5 py-1 font-semibold text-emerald-800">✓ {n.label}</span>
@@ -1942,6 +1959,19 @@ function PersonCard({
                     <input type="file" accept="image/*,application/pdf" className="hidden" onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ""; if (file) void attachAs(n.kind, file); }} />
                   </label>
                 ))}
+            </div>
+            <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs">
+              <span className="font-semibold text-slate-500">ข้อความขอเอกสาร:</span>
+              <button type="button" className="rounded-lg bg-white px-2.5 py-1 font-semibold text-slate-700 ring-1 ring-slate-300 hover:bg-slate-50" onClick={() => void copyAsk("th", false)}>คัดลอก ไทย</button>
+              <button type="button" className="rounded-lg bg-white px-2.5 py-1 font-semibold text-slate-700 ring-1 ring-slate-300 hover:bg-slate-50" onClick={() => void copyAsk("zh", false)}>复制 中文</button>
+              {need.some((n) => !has(n.kind)) && (
+                <>
+                  <span className="ml-1 font-semibold text-pink-700">เฉพาะที่ยังขาด:</span>
+                  <button type="button" className="rounded-lg bg-white px-2.5 py-1 font-semibold text-pink-700 ring-1 ring-pink-300 hover:bg-pink-50" onClick={() => void copyAsk("th", true)}>ไทย</button>
+                  <button type="button" className="rounded-lg bg-white px-2.5 py-1 font-semibold text-pink-700 ring-1 ring-pink-300 hover:bg-pink-50" onClick={() => void copyAsk("zh", true)}>中文</button>
+                </>
+              )}
+              {tfNote && <span className="font-bold text-emerald-700">{tfNote}</span>}
             </div>
             <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
               <F label="เลขพาสปอร์ตเล่มเก่า"><input value={f.oldPassportNo ?? ""} onChange={(e) => set("oldPassportNo", e.target.value.toUpperCase())} className={inputCls} /></F>
