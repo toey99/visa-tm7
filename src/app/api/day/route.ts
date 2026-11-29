@@ -34,6 +34,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { blobDelete, blobGetJson, blobList } from "@/lib/blob";
 import { loadManifest, readRecords, recPath, safeId, saveToBoard, type PersonRec } from "@/lib/day-server";
+import { supabaseOn } from "@/lib/store-supabase";
 
 export const runtime = "nodejs";
 
@@ -55,6 +56,22 @@ function folderOf(req: NextRequest, day: string): string {
   return o ? `${nsOf(req)}/${day}/${o}/` : `${nsOf(req)}/${day}/`;
 }
 
+// New system: the weekly clean-up removes a past board's pictures and PDFs but keeps its text for a
+// month. Such a board is served without its file references, so opening it does not try to
+// download files that are gone. "Cleared" = a past day whose folder holds no file at all.
+async function filesCleared(day: string, folder: string): Promise<boolean> {
+  if (!supabaseOn()) return false;
+  const now = new Date(Date.now() + 7 * 3600 * 1000);
+  const today = `${now.getUTCFullYear()}${String(now.getUTCMonth() + 1).padStart(2, "0")}${String(now.getUTCDate()).padStart(2, "0")}`;
+  if (`${day.slice(4)}${day.slice(2, 4)}${day.slice(0, 2)}` >= today) return false;
+  return !(await blobList(folder)).some((b) => !b.pathname.endsWith(".json"));
+}
+function withoutFiles(p: PersonRec): PersonRec {
+  const { tm7Pdf: _a, aiPhoto: _b, photo: _c, collectImage: _d, ...rest } = p;
+  void _a; void _b; void _c; void _d;
+  return { ...rest, files: [] } as PersonRec;
+}
+
 export async function GET(req: NextRequest) {
   const day = dayKey(req);
   if (!day) return NextResponse.json({ error: "date=DDMMYYYY required" }, { status: 400 });
@@ -65,15 +82,16 @@ export async function GET(req: NextRequest) {
     if (one) {
       const id = safeId(one);
       const rec = id ? await blobGetJson<PersonRec>(recPath(folder, id)) : null;
-      return rec && !rec.tombstone ? NextResponse.json(rec, noStore) : NextResponse.json({ error: "not found" }, { status: 404, ...noStore });
+      return rec && !rec.tombstone ? NextResponse.json((await filesCleared(day, folder)) ? withoutFiles(rec) : rec, noStore) : NextResponse.json({ error: "not found" }, { status: 404, ...noStore });
     }
     const m = await loadManifest(nsOf(req), day, officeOf(req), folder);
     if (!m) return NextResponse.json({}, noStore);
     if (req.nextUrl.searchParams.get("manifest") === "1") return NextResponse.json(m, noStore);
     if (!Object.keys(m.entries).length && !m.meta) return NextResponse.json({}, noStore);
-    const people = await readRecords(folder, Object.keys(m.entries));
+    const [recs, cleared] = await Promise.all([readRecords(folder, Object.keys(m.entries)), filesCleared(day, folder)]);
+    const people = cleared ? recs.map((p) => (p.tombstone ? p : withoutFiles(p))) : recs;
     people.sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
-    return NextResponse.json({ meta: m.meta, metaAt: m.metaAt, people, savedAt: m.savedAt }, noStore);
+    return NextResponse.json({ meta: m.meta, metaAt: m.metaAt, people, savedAt: m.savedAt, ...(cleared ? { filesCleared: true } : {}) }, noStore);
   } catch (e) {
     return NextResponse.json({ error: e instanceof Error ? e.message : "read failed" }, { status: 500 });
   }
