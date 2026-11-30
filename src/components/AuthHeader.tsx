@@ -1,6 +1,7 @@
 "use client";
 
 import { usePathname } from "next/navigation";
+import { useEffect, useState } from "react";
 import { useSession, signOut } from "next-auth/react";
 
 // Site menu, shown above every gated page (proxy.ts gates all app routes, so a
@@ -19,6 +20,7 @@ export const SECTIONS: Section[] = [
     { href: "/today", label: "ต่อวีซ่า (งานวันนี้)" },
     { href: "/visarun", label: "🚗 Visa Run" },
     { href: "/d90", label: "📥 90 วัน" },
+    { href: "/todo", label: "📝 งานค้าง" },
   ] },
   { id: "case", icon: "🗂", label: "งานรายเคส", on: "bg-sky-500 text-white", soft: "bg-sky-50", hover: "hover:bg-sky-50", text: "text-sky-600", pages: [
     { href: "/jobs", label: "วีซ่ายาว" },
@@ -39,6 +41,20 @@ export const SECTIONS: Section[] = [
   ] },
 ];
 
+// 📝 tasks waiting today (or left over) — shown on every page until they are ticked off
+function TodoPill({ path }: { path: string }) {
+  const [n, setN] = useState<{ due: number; late: number } | null>(null);
+  useEffect(() => {
+    let off = false;
+    const load = () => fetch("/api/todo?count=1", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((j) => { if (!off && j) setN(j); }).catch(() => {});
+    load();
+    const t = setInterval(load, 120_000);
+    return () => { off = true; clearInterval(t); };
+  }, [path]);
+  if (!n || n.due === 0) return null;
+  return <a href="/todo" className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-extrabold text-white ${n.late > 0 ? "animate-pulse bg-red-500" : "bg-amber-500"}`}>📝 งานค้าง {n.due}</a>;
+}
+
 const isAt = (path: string, href: string) => path === href || path.startsWith(`${href}/`);
 
 export default function AuthHeader() {
@@ -54,6 +70,7 @@ export default function AuthHeader() {
         {/* row 1: sections (desktop) + who is signed in */}
         <div className="mx-auto flex w-full max-w-5xl items-center gap-2 px-3 py-2 sm:px-6">
           <a href="/today" className="shrink-0 rounded-xl bg-slate-900 px-2.5 py-1 text-sm font-extrabold text-white">TM7</a>
+          <TodoPill path={path} />
           <nav className="hidden flex-1 items-center gap-1 sm:flex" aria-label="หมวดงาน">
             {SECTIONS.map((s) => (
               <a key={s.id} href={s.pages[0].href} aria-current={current?.id === s.id ? "true" : undefined}
