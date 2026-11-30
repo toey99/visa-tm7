@@ -25,6 +25,7 @@ const FONT = "system-ui, 'Noto Sans Thai', 'Noto Sans SC', 'Segoe UI Emoji', 'Ap
 const CAR_TINT: Record<string, { bg: string; edge: string }> = {
   "1": { bg: "#fff6d6", edge: "#f2c94c" }, "2": { bg: "#ece7f8", edge: "#a78bfa" }, "3": { bg: "#e6f4e6", edge: "#6cc070" },
   "4": { bg: "#fde4ec", edge: "#f28bb0" }, "5": { bg: "#ffe8cc", edge: "#f0a040" }, "6": { bg: "#d9f4f9", edge: "#38bdf8" },
+  "7": { bg: "#e0e7ff", edge: "#818cf8" },
 };
 const n = (v: number) => (v ? v.toLocaleString("en-US") : "");
 
@@ -65,7 +66,7 @@ const RunCostSheet = forwardRef<HTMLDivElement, { rows: RunCostRow[]; date: stri
           <div style={{ fontSize: 12, color: "#9a3412", marginTop: 2 }}>ค่าเหมาต่อหัวตามจำนวนคนในรถ: 1 คน {n(rate[1])} · 2 คน {n(rate[2])} · 3 คน {n(rate[3])} · 4 คน {n(rate[4])}{anyExt ? ` · ต่อ 30 วัน +${n(pricing.cost.run30)}` : ""}{anyKh ? ` · 🐻 +${n(pricing.cost.cambodia)}` : ""}{anyLao ? ` · 🇮🇳 วีซ่าลาว +${n(pricing.cost.runIndian)}` : ""}{anyFine ? ` · 🐢 ค่าปรับ ${n(pricing.cost.overstayPerDay)}/วัน` : ""}</div>
         </div>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", justifyContent: "flex-end" }}>
-          {carsUsed.map((c) => { const k = rows.filter((r) => r.carId === c.id).length; const t = CAR_TINT[c.id]; return <span key={c.id} style={{ background: t.bg, border: `2px solid ${t.edge}`, borderRadius: 999, padding: "3px 12px", fontSize: 13, fontWeight: 700 }}>{c.color} {c.plate.replace(/\D/g, "")} · {k} คน</span>; })}
+          {carsUsed.map((c) => { const k = rows.filter((r) => r.carId === c.id).length; const t = CAR_TINT[c.id] ?? { bg: "#f1f5f9", edge: "#cbd5e1" }; return <span key={c.id} style={{ background: t.bg, border: `2px solid ${t.edge}`, borderRadius: 999, padding: "3px 12px", fontSize: 13, fontWeight: 700 }}>{c.color} {c.plate.replace(/\D/g, "")} · {k} คน</span>; })}
         </div>
       </div>
 
