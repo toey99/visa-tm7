@@ -22,7 +22,8 @@ export const SECTIONS: Section[] = [
   ] },
   { id: "case", icon: "🗂", label: "งานรายเคส", on: "bg-sky-500 text-white", soft: "bg-sky-50", hover: "hover:bg-sky-50", text: "text-sky-600", pages: [
     { href: "/jobs", label: "วีซ่ายาว" },
-    { href: "/nonb", label: "✅ เช็ค Non-B" },
+    { href: "/nonb", label: "✅ Non-B 90 วัน" },
+    { href: "/nonb1y", label: "✅ ต่อ Non-B 1 ปี" },
     { href: "/tm87", label: "📄 TM.87" },
     { href: "/single", label: "ฟอร์มทีละคน" },
   ] },
