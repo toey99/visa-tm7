@@ -14,7 +14,7 @@ import { GoogleGenAI, Type } from "@google/genai";
 import { friendlyGeminiMessage, isTransientGeminiError } from "@/lib/geminiError";
 
 // Everything after "other" is set by hand on a ย้ายเล่ม (passport transfer) case — the reader never returns them.
-export type DocType = "passport" | "stamp" | "selfie" | "tm30" | "other" | "oldPassport" | "embassy" | "police" | "tdac" | "newPage2" | "oldCancel";
+export type DocType = "passport" | "stamp" | "selfie" | "tm30" | "other" | "oldPassport" | "embassy" | "police" | "tdac" | "newPage2" | "oldCancel" | "evisa";
 
 export type AnalyzedDoc = {
   docType: DocType;

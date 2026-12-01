@@ -125,8 +125,8 @@ export async function computeDay(book: LedgerBook, day: string, prices: Prices):
     for (const p of people.filter(active)) {
       const f = p.fields ?? {};
       if (!isAgent(f, agent)) continue;
-      const base = office === "BANGKOK" ? prices.extBANGKOK : office === "NONTHABURI" ? prices.extNONTHABURI : office === "RAYONG" ? prices.extRAYONG : office === "VFS_PATTAYA" ? prices.vfsPattaya : prices.vfs;
-      const items = [{ label: office === "VFS_PATTAYA" ? "VFS พัทยา" : office === "VFS_BANGKOK" ? "VFS" : `ต่อ 30 วัน ${office === "BANGKOK" ? "IT" : office === "NONTHABURI" ? "นนท์" : "ระยอง"}`, amount: base }];
+      const base = office === "BANGKOK" ? prices.extBANGKOK : office === "TR_BANGKOK" ? prices.extTR : office === "NONTHABURI" ? prices.extNONTHABURI : office === "RAYONG" ? prices.extRAYONG : office === "VFS_PATTAYA" ? prices.vfsPattaya : prices.vfs;
+      const items = [{ label: office === "VFS_PATTAYA" ? "VFS พัทยา" : office === "VFS_BANGKOK" ? "VFS" : `ต่อ 30 วัน ${office === "BANGKOK" ? "IT" : office === "TR_BANGKOK" ? "TR ตึก B" : office === "NONTHABURI" ? "นนท์" : "ระยอง"}`, amount: base }];
       // 📕 ย้ายเล่ม: on top of the extension — or on its own, when the person only moves the stamps
       if (f.transfer) { const tf = { label: "📕 ย้ายเล่ม", amount: prices.transfer }; if (f.transferOnly) items.splice(0, 1, tf); else items.push(tf); }
       if (f.vip && prices.chargeVip) items.push({ label: "VIP", amount: prices.vip });

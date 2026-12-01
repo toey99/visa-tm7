@@ -1,11 +1,34 @@
 import { NextRequest, NextResponse } from "next/server";
+import { PDFDocument } from "pdf-lib";
 import { generateTm7Pdf as generateBangkok, type Tm7FormData } from "@/lib/tm7-generator";
 import { generateTm7PdfNonthaburi as generateNonthaburi } from "@/lib/tm7-generator-nonthaburi";
 import { generateTm7Pdf as generateRayong } from "@/lib/rayong/tm7-generator";
-import { OFFICES, DEFAULT_OFFICE, isOfficeId, type OfficeId } from "@/lib/offices";
+import { OFFICES, DEFAULT_OFFICE, isOfficeId, needsEvisa, type OfficeId } from "@/lib/offices";
 import { buildTm7Filename } from "@/lib/tm7-filename";
 
 export const runtime = "nodejs";
+
+/** TM.7 → the e-Visa (first sheet only) → TM.30. The e-Visa may be a PDF or a picture. */
+async function withEvisa(tm7: Uint8Array, evisa: File, tm30?: Uint8Array): Promise<Uint8Array> {
+  const out = await PDFDocument.load(tm7);
+  const bytes = new Uint8Array(await evisa.arrayBuffer());
+  if (evisa.type === "application/pdf") {
+    const src = await PDFDocument.load(bytes, { ignoreEncryption: true });
+    const [first] = await out.copyPages(src, [0]);
+    out.addPage(first);
+  } else {
+    const img = evisa.type === "image/png" ? await out.embedPng(bytes) : await out.embedJpg(bytes);
+    const W = 595.28, H = 841.89, M = 24;
+    const k = Math.min((W - 2 * M) / img.width, (H - 2 * M) / img.height);
+    const page = out.addPage([W, H]);
+    page.drawImage(img, { x: (W - img.width * k) / 2, y: (H - img.height * k) / 2, width: img.width * k, height: img.height * k });
+  }
+  if (tm30 && tm30.byteLength > 0) {
+    const src = await PDFDocument.load(tm30);
+    for (const p of await out.copyPages(src, src.getPageIndices())) out.addPage(p);
+  }
+  return out.save();
+}
 
 export async function POST(req: NextRequest) {
   try {
@@ -38,17 +61,22 @@ export async function POST(req: NextRequest) {
     if (OFFICES[office].generator === "none") {
       return NextResponse.json({ error: `${OFFICES[office].label} ไม่ต้องทำ TM.7` }, { status: 400 });
     }
+    // boards with an e-Visa: the form is made without the TM.30, then the e-Visa and the TM.30 follow in that order
+    const ev = formData.get("evisa");
+    const evisa = needsEvisa(office) && ev instanceof File && ev.size > 0 ? ev : null;
+    const tm30ForForm = evisa ? undefined : tm30Bytes;
     let pdfBytes: Uint8Array;
     switch (OFFICES[office].generator) {
       case "nonthaburi":
-        pdfBytes = await generateNonthaburi(data, tm30Bytes);
+        pdfBytes = await generateNonthaburi(data, tm30ForForm);
         break;
       case "rayong":
-        pdfBytes = await generateRayong({ ...data, office: office === "CHIANG_SAEN" ? "CHIANG_SAEN" : "RAYONG" }, tm30Bytes);
+        pdfBytes = await generateRayong({ ...data, office: office === "CHIANG_SAEN" ? "CHIANG_SAEN" : "RAYONG" }, tm30ForForm);
         break;
       default:
-        pdfBytes = await generateBangkok(data, tm30Bytes);
+        pdfBytes = await generateBangkok(data, tm30ForForm);
     }
+    if (evisa) pdfBytes = await withEvisa(pdfBytes, evisa, tm30Bytes);
     const filename = buildTm7Filename(data.lastName, data.firstName);
     // Provide both a plain `filename` (for older/legacy agents) and an
     // RFC 5987 `filename*` so spaces and any non-ASCII survive on

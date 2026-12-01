@@ -19,6 +19,7 @@ import { LEDGER_BOOKS, type DayLedger, type LedgerBook } from "@/lib/ledger/type
 type Resp = { pricing: Pricing; days: DaySummary[]; extras?: Extra[]; corrections?: { day: string; agent: string; diff: number; n: number }[]; from: string; to: string; error?: string };
 const OFFICE_ORDER: { key: string; label: string; color: string }[] = [
   { key: "BANGKOK", label: "IT", color: OFFICES.BANGKOK.summaryAccent },
+  { key: "TR_BANGKOK", label: "TR ตึก B", color: OFFICES.TR_BANGKOK.summaryAccent },
   { key: "NONTHABURI", label: "นนท์", color: OFFICES.NONTHABURI.summaryAccent },
   { key: "RAYONG", label: "ระยอง", color: OFFICES.RAYONG.summaryAccent },
   { key: "RUN", label: "วีซ่ารัน", color: OFFICES.CHIANG_SAEN.summaryAccent },
