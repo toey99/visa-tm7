@@ -25,7 +25,7 @@ const FONT = "system-ui, 'Noto Sans Thai', 'Noto Sans SC', 'Segoe UI Emoji', 'Ap
 const CAR_TINT: Record<string, { bg: string; edge: string }> = {
   "1": { bg: "#fff6d6", edge: "#f2c94c" }, "2": { bg: "#ece7f8", edge: "#a78bfa" }, "3": { bg: "#e6f4e6", edge: "#6cc070" },
   "4": { bg: "#fde4ec", edge: "#f28bb0" }, "5": { bg: "#ffe8cc", edge: "#f0a040" }, "6": { bg: "#d9f4f9", edge: "#38bdf8" },
-  "7": { bg: "#e0e7ff", edge: "#818cf8" },
+  "7": { bg: "#e0e7ff", edge: "#818cf8" }, "8": { bg: "#ecfccb", edge: "#a3e635" },
 };
 const n = (v: number) => (v ? v.toLocaleString("en-US") : "");
 
