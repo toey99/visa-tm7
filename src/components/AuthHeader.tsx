@@ -55,6 +55,21 @@ function TodoPill({ path }: { path: string }) {
   return <a href="/todo" className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-extrabold text-white ${n.late > 0 ? "animate-pulse bg-red-500" : "bg-amber-500"}`}>📝 งานค้าง {n.due}</a>;
 }
 
+// The old address still opens the old copy of the data. Work entered there does NOT reach the
+// site in use — say so loudly, with a way straight to the same page on the new one.
+const OLD_HOST = "tm7.toyka.net", NEW_ORIGIN = "https://office.toyka.net";
+function OldSiteBar({ path }: { path: string }) {
+  const [old, setOld] = useState(false);
+  useEffect(() => { setOld(window.location.hostname === OLD_HOST); }, []);
+  if (!old) return null;
+  return (
+    <div className="bg-red-600 px-3 py-2.5 text-center text-sm font-extrabold text-white print:hidden">
+      ⚠️ นี่คือเว็บเก่า — งานที่คีย์หรืออัปโหลดที่นี่จะไม่ไปเว็บใหม่{" "}
+      <a href={`${NEW_ORIGIN}${path}`} className="ml-1 inline-block rounded-full bg-white px-3 py-0.5 text-red-700 underline">ไปที่ office.toyka.net →</a>
+    </div>
+  );
+}
+
 const isAt = (path: string, href: string) => path === href || path.startsWith(`${href}/`);
 
 export default function AuthHeader() {
@@ -66,6 +81,7 @@ export default function AuthHeader() {
 
   return (
     <>
+      <OldSiteBar path={path} />
       <div className="border-b border-slate-200 bg-white print:hidden">
         {/* row 1: sections (desktop) + who is signed in */}
         <div className="mx-auto flex w-full max-w-5xl items-center gap-2 px-3 py-2 sm:px-6">
