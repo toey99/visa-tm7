@@ -168,8 +168,26 @@ export async function computeDay(book: LedgerBook, day: string, prices: Prices):
   if (d90P) {
     try {
       const board = buildCases(await d90P);
-      for (const c of board.cases.filter((c) => c.slip && bkkDay(c.slip.ts) === day)) {
-        charges.push({ id: c.passport.id, src: "d90", office: "", name: c.passport.name, passport: c.passport.passportNo, items: [{ label: "90 วัน (สำเร็จ)", amount: prices.d90 }], amount: prices.d90, paidDirect: 0, flags: "" });
+      // A result that comes back AFTER its day was closed by hand (say 20:00, the book locked at 18:00)
+      // is not in that day's frozen figures — so it is charged on the next day that was still open
+      // when it arrived. Without this it would fall between the two days and never be billed.
+      const closedCache = new Map<string, number>();
+      const closedMs = async (d: string) => {
+        if (!closedCache.has(d)) { const e = await loadDayEdits(book, d); closedCache.set(d, e.closedAt && e.snapshot ? Date.parse(e.closedAt) : 0); }
+        return closedCache.get(d)!;
+      };
+      for (const c of board.cases) {
+        if (!c.slip) continue;
+        const slipDay = bkkDay(c.slip.ts);
+        if (slipDay > day || slipDay < addDays(day, -7)) continue;
+        let bill = slipDay;
+        for (let i = 0; i < 7 && bill < day; i++) {            // roll past every day that was already locked when the slip arrived
+          const at = await closedMs(bill);
+          if (at && at < c.slip.ts) bill = addDays(bill, 1); else break;
+        }
+        if (bill !== day) continue;
+        const late = slipDay !== day;
+        charges.push({ id: c.passport.id, src: "d90", office: "", name: c.passport.name, passport: c.passport.passportNo, items: [{ label: late ? `90 วัน (สำเร็จ ${slipDay.slice(8, 10)}/${slipDay.slice(5, 7)} หลังตัดยอด)` : "90 วัน (สำเร็จ)", amount: prices.d90 }], amount: prices.d90, paidDirect: 0, flags: "" });
       }
     } catch { /* inbox unavailable → no 90-day lines; the day can be closed by hand */ }
   }
