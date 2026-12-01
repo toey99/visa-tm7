@@ -23,6 +23,7 @@ const CAR_TINT: Record<string, { bg: string; edge: string }> = {
   "5": { bg: "#ffe8cc", edge: "#f0a040" },   // taxi 236 — orange
   "6": { bg: "#d9f4f9", edge: "#38bdf8" },   // BYD 2896 — sky
   "7": { bg: "#e0e7ff", edge: "#818cf8" },   // taxi 329 — periwinkle
+  "8": { bg: "#ecfccb", edge: "#a3e635" },   // MG4 9261 — lime
 };
 
 const RunDaySheet = forwardRef<HTMLDivElement, { rows: RunSheetRow[]; date: string }>(function RunDaySheet({ rows, date }, ref) {
