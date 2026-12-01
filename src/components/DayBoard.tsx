@@ -39,7 +39,7 @@ import type { Pricing } from "@/lib/stats/pricing";
 import Tm30BotPanel from "@/components/Tm30BotPanel";
 import { DIRECT_CUSTOMER, MAIN_AGENTS } from "@/lib/today/agents";
 import ExpiryReport, { thDate, zhDate, type ReportRow } from "@/components/ExpiryReport";
-import { OFFICES, OFFICE_IDS, isOfficeId, type OfficeId } from "@/lib/offices";
+import { OFFICES, OFFICE_IDS, OFFICE_VISA_TYPE, isOfficeId, needsEvisa, type OfficeId } from "@/lib/offices";
 import {
   billUrl, buildAgentExcel, buildCollectImage, buildDayZip, buildTm30Excel, captureNode, downloadBlob, type RunSheetRow, downscaleImage, mergePdfs, plusDaysDdmmyyyy,
   jpegPreview,
@@ -288,7 +288,8 @@ export default function DayBoard({ mode }: { mode: BoardMode }) {
   // evening expiry report (untick the few who shouldn't be in it); on the
   // visa-run board the factory group is ticked by hand / by agent.
   function freshFields(): PersonFields {
-    return { ...EMPTY_FIELDS, report: !isRun };
+    const visa = !isRun ? OFFICE_VISA_TYPE[meta.office] : undefined;   // e.g. the TR board: everyone is a tourist visa
+    return { ...EMPTY_FIELDS, report: !isRun, ...(visa ? { visaType: visa } : {}) };
   }
 
   function nextOrder(): number {
@@ -506,6 +507,7 @@ export default function DayBoard({ mode }: { mode: BoardMode }) {
   }
   async function generateTm7Only(p: Person): Promise<Blob> {
     const f = p.fields;
+    const boardVisa = OFFICE_VISA_TYPE[meta.office];   // a person moved here from another board still prints this board's visa type
     const payload: Tm7FormData = {
       title: f.title,
       firstName: f.firstName,
@@ -521,7 +523,7 @@ export default function DayBoard({ mode }: { mode: BoardMode }) {
       fromCountry: f.fromCountry || undefined,
       portOfArrival: f.portOfArrival || undefined,
       arrivedBy: f.arrivedBy || undefined,
-      visaType: f.visaType || undefined,
+      visaType: (boardVisa && (!f.visaType || f.visaType === EMPTY_FIELDS.visaType) ? boardVisa : f.visaType) || undefined,
       houseNo: f.houseNo || undefined,
       road: f.road || undefined,
       subDistrict: f.subDistrict || undefined,
@@ -539,6 +541,9 @@ export default function DayBoard({ mode }: { mode: BoardMode }) {
     body.append("payload", JSON.stringify(payloadWithOffice));
     const tm30 = p.files.find((x) => x.kind === "tm30" && x.mime === "application/pdf");
     if (tm30) body.append("tm30", new File([tm30.blob], "tm30.pdf", { type: "application/pdf" }));
+    // e-Visa: one sheet between the TM.7 and the TM.30 (boards that need it)
+    const evisa = needsEvisa(meta.office) ? p.files.find((x) => x.kind === "evisa") : undefined;
+    if (evisa) body.append("evisa", new File([evisa.blob], evisa.mime === "application/pdf" ? "evisa.pdf" : "evisa.jpg", { type: evisa.mime }));
     const res = await fetch("/api/generate-tm7", { method: "POST", body });
     if (!res.ok) {
       const errBody = await res.json().catch(() => ({ error: `HTTP ${res.status}` }));
@@ -1770,7 +1775,7 @@ export default function DayBoard({ mode }: { mode: BoardMode }) {
 // =============================================================
 
 const TRANSFER_REASON = "OLD PASSPORT WAS CANCELLED BY THE EMBASSY AND A NEW PASSPORT WAS ISSUED";
-const KIND_LABEL: Record<DocType, string> = { passport: "พาสปอร์ต", stamp: "ตราเข้าเมือง", selfie: "เซลฟี่", tm30: "TM30", other: "อื่น ๆ", oldPassport: "พาสปอร์ตเล่มเก่า", embassy: "หนังสือสถานทูต", police: "บันทึกประจำวัน (ตำรวจ)", tdac: "TDAC ขาเข้า", newPage2: "เล่มใหม่ หน้า 2", oldCancel: "เล่มเก่า หน้า Cancel 4–5" };
+const KIND_LABEL: Record<DocType, string> = { passport: "พาสปอร์ต", stamp: "ตราเข้าเมือง", selfie: "เซลฟี่", tm30: "TM30", other: "อื่น ๆ", oldPassport: "พาสปอร์ตเล่มเก่า", embassy: "หนังสือสถานทูต", police: "บันทึกประจำวัน (ตำรวจ)", tdac: "TDAC ขาเข้า", newPage2: "เล่มใหม่ หน้า 2", evisa: "e-Visa", oldCancel: "เล่มเก่า หน้า Cancel 4–5" };
 
 function PersonCard({
   person: p, people, meta, onChange, onRemove, onTm7, onTm7Line, lineBusy, onPhoto, onCollect, onBill, onCrop, onUseAsPhoto, onMoveDay, onMoveOffice, onToggleArrived, picked, onTogglePick, onOverstayCalc, onToggleCancelled, clothes, onMoveFile, holidays, busy, mode, needsTm7,
@@ -1844,6 +1849,17 @@ function PersonCard({
     } catch (e) { setTfError(e instanceof Error ? e.message : String(e)); }
     setTfBusy("");
   }
+  /** One e-Visa per person: a new file replaces the old one. */
+  async function attachEvisa(file: File) {
+    setTfBusy("กำลังแนบ…"); setTfError("");
+    try {
+      const isPdf = file.type === "application/pdf" || /\.pdf$/i.test(file.name);
+      const blob = isPdf ? new Blob([await file.arrayBuffer()], { type: "application/pdf" }) : await downscaleImage(file);
+      const doc: DocFile = { id: newId(), kind: "evisa", name: file.name, mime: isPdf ? "application/pdf" : "image/jpeg", blob, status: "done" };
+      onChange({ ...p, files: [...p.files.filter((x) => x.kind !== "evisa"), doc], tm7Pdf: undefined });
+    } catch (e) { setTfError(e instanceof Error ? e.message : String(e)); }
+    setTfBusy("");
+  }
   const [tfNote, setTfNote] = useState("");
   /** Copy the "please send these" message — everything, or only the kinds that have not arrived. */
   async function copyAsk(lang: "th" | "zh", missingOnly: boolean) {
@@ -1865,6 +1881,8 @@ function PersonCard({
   if (!f.arrivalDate) missing.push("วันเข้าเมือง");
   if (!f.houseNo && !f.province && needsTm7) missing.push("ที่อยู่ (TM30)");
   if (isRun && !f.car) missing.push("รถ");
+  const wantEvisa = !isRun && needsEvisa(meta.office), hasEvisa = p.files.some((x) => x.kind === "evisa");
+  if (wantEvisa && !hasEvisa) missing.push("e-Visa");
   const hasSelfie = p.files.some((x) => x.kind === "selfie");
   // office rules: passports this office will not take, and what to check in the passport first
   const ruleWarn = officeWarnings(meta.office, f, { isRun, year: meta.date.slice(-4) });
@@ -2087,6 +2105,21 @@ function PersonCard({
               <input value={f.paidAmount ?? ""} onChange={(e) => set("paidAmount", e.target.value.replace(/[^\d]/g, ""))} className={inputCls + " w-24"} placeholder={f.amount} />
             </label>
           )}
+        </div>
+      )}
+
+      {/* e-Visa: attached straight to this person (a PDF dropped in the big box would be read as a TM.30) */}
+      {wantEvisa && (
+        <div className="mt-3 flex flex-wrap items-center gap-2 rounded-xl bg-yellow-50 p-2.5 ring-1 ring-yellow-200">
+          <span className="text-sm font-extrabold text-yellow-900">🎫 e-Visa</span>
+          <span className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${hasEvisa ? "bg-emerald-100 text-emerald-800" : "bg-white text-amber-700 ring-1 ring-amber-300"}`}>{hasEvisa ? "✓ แนบแล้ว" : "ยังไม่ได้แนบ"}</span>
+          <label className="cursor-pointer rounded-lg bg-yellow-400 px-3 py-1.5 text-sm font-extrabold text-yellow-950 hover:bg-yellow-300">
+            {hasEvisa ? "เปลี่ยนไฟล์" : "📎 แนบ e-Visa (PDF)"}
+            <input type="file" accept="application/pdf,image/*" className="hidden" disabled={!!tfBusy} onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ""; if (file) void attachEvisa(file); }} />
+          </label>
+          <span className="text-xs text-slate-500">พิมพ์ต่อจาก TM.7 ก่อน TM30 · ใช้หน้าแรก 1 ใบ</span>
+          {tfBusy && <span className="text-xs text-slate-500">{tfBusy}</span>}
+          {tfError && <span className="text-xs text-red-600">{tfError}</span>}
         </div>
       )}
 

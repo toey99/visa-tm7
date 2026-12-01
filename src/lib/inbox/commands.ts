@@ -47,9 +47,10 @@ const VERBS: [RegExp, Verb][] = [
 
 export type PersonCommand = { verb: Verb; amount?: string; date?: string; query: string[]; board?: InboxTarget };
 
-// office prefixes on a queue number — it1 · non2 · r1 / ray1 · vfs1 · vfsp1 (Pattaya) · cs1 / run1 (visa run)
+// office prefixes on a queue number — it1 · tr1 (TR ตึก B) · non2 · r1 / ray1 · vfs1 · vfsp1 (Pattaya) · cs1 / run1 (visa run)
 const OFFICE_PREFIX: Record<string, InboxTarget> = {
   it: { ns: "days", office: "BANGKOK" }, bkk: { ns: "days", office: "BANGKOK" },
+  tr: { ns: "days", office: "TR_BANGKOK" },
   non: { ns: "days", office: "NONTHABURI" }, nb: { ns: "days", office: "NONTHABURI" },
   r: { ns: "days", office: "RAYONG" }, ray: { ns: "days", office: "RAYONG" },
   vfs: { ns: "days", office: "VFS_BANGKOK" }, vfsb: { ns: "days", office: "VFS_BANGKOK" }, vfsp: { ns: "days", office: "VFS_PATTAYA" },

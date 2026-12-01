@@ -19,6 +19,18 @@ export const OFFICES = {
     summaryAccent: "#ec4899",
     pages: "TM.7 5 หน้า + TM30",
   },
+  TR_BANGKOK: {
+    label: "TR ศูนย์ราชการ (ตึก B)",
+    short: "TR",
+    formLocation: "BANGKOK",
+    generator: "bangkok",          // same form as IT Square, printed as a tourist visa
+    summaryTitle: "TR ศูนย์ราชการ ตึก B",
+    emoji: "🎫",
+    subtitle: "Tourist Visa (TR) · ศูนย์ราชการแจ้งวัฒนะ อาคาร B",
+    summaryBg: "linear-gradient(135deg,#fef9c3,#fffdf0 40%,#fde68a)",
+    summaryAccent: "#eab308",
+    pages: "TM.7 5 หน้า + e-Visa 1 ใบ + TM30",
+  },
   NONTHABURI: {
     label: "นนทบุรี",
     short: "NON",
@@ -84,6 +96,11 @@ export const OFFICES = {
 export type OfficeId = keyof typeof OFFICES;
 export const OFFICE_IDS = Object.keys(OFFICES) as OfficeId[];
 export const DEFAULT_OFFICE: OfficeId = "BANGKOK";
+
+// Boards whose customers all hold one kind of visa: the type printed on their TM.7.
+export const OFFICE_VISA_TYPE: Partial<Record<OfficeId, string>> = { TR_BANGKOK: "TOURIST VISA (TR60)" };
+// Boards whose packet carries the customer's e-Visa (one sheet) between the TM.7 and the TM.30.
+export const needsEvisa = (o: OfficeId) => o === "TR_BANGKOK";
 
 export function isOfficeId(v: unknown): v is OfficeId {
   return typeof v === "string" && Object.hasOwn(OFFICES, v);

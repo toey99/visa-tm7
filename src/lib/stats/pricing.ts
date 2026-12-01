@@ -45,6 +45,7 @@ export const DEFAULT_PRICING: Pricing = {
   sale: {
     ext: {
       BANGKOK: { default: 4000, byAgent: { "อาเต่า": 3700, "พี่ปิ๊ก": 3800, "uu": 3500 } },
+      TR_BANGKOK: { default: 4000, byAgent: { "อาเต่า": 3700, "พี่ปิ๊ก": 3800, "uu": 3500 } },   // assumed = IT Square until told otherwise
       NONTHABURI: { default: 4500, byAgent: { "อาเต่า": 4700 } },
       RAYONG: { default: 5000, byAgent: { "อาเต่า": 4700, "uu": 4700 } },
       VFS_BANGKOK: { default: 3200, byAgent: {} },
@@ -68,7 +69,7 @@ export const DEFAULT_PRICING: Pricing = {
     d90: 1000,
   },
   cost: {
-    ext: { BANGKOK: 3000, NONTHABURI: 4000, RAYONG: 4500, VFS_BANGKOK: 2400, VFS_PATTAYA: 3400, CHIANG_SAEN: 4000 },
+    ext: { BANGKOK: 3000, TR_BANGKOK: 3000, NONTHABURI: 4000, RAYONG: 4500, VFS_BANGKOK: 2400, VFS_PATTAYA: 3400, CHIANG_SAEN: 4000 },
     runPerHead: { 1: 9800, 2: 9000, 3: 8350, 4: 8150 },
     runIndian: 2000,
     run30: 4000,          // assumed = Chiang Saen extension cost; confirm

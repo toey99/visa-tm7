@@ -25,6 +25,7 @@ export const isLedgerBook = (s: unknown): s is LedgerBook => typeof s === "strin
 
 export type Prices = {
   extBANGKOK: number;        // ต่อ 30 วัน IT
+  extTR: number;             // ต่อ 30 วัน TR ศูนย์ราชการ ตึก B
   extNONTHABURI: number;     // ต่อ 30 วัน นนท์
   extRAYONG: number;         // ต่อ 30 วัน ระยอง
   vfs: number;               // VFS กรุงเทพ
@@ -48,6 +49,7 @@ export type Prices = {
 
 export const DEFAULT_PRICES: Prices = {
   extBANGKOK: 3700,
+  extTR: 3700,               // assumed = IT Square until told otherwise
   extNONTHABURI: 4700,
   extRAYONG: 4700,
   vfs: 3200,
@@ -71,13 +73,14 @@ export const DEFAULT_PRICES: Prices = {
 
 // what a book charges when nothing has been saved for it yet
 const BOOK_PRICES: Partial<Record<LedgerBook, Partial<Prices>>> = {
-  UU: { extBANGKOK: 3500, extNONTHABURI: 4500, extRAYONG: 4700, vfs: 3200, vfsPattaya: 4500, chargeD90: false },
-  NUNA: { extBANGKOK: 4000, extNONTHABURI: 4500, extRAYONG: 5000, vfs: 3200, vfsPattaya: 4500, runIndian: 13000, chargeD90: false },   // the standard price list
+  UU: { extBANGKOK: 3500, extTR: 3500, extNONTHABURI: 4500, extRAYONG: 4700, vfs: 3200, vfsPattaya: 4500, chargeD90: false },
+  NUNA: { extBANGKOK: 4000, extTR: 4000, extNONTHABURI: 4500, extRAYONG: 5000, vfs: 3200, vfsPattaya: 4500, runIndian: 13000, chargeD90: false },   // the standard price list
 };
 export const defaultPrices = (book: LedgerBook): Prices => ({ ...DEFAULT_PRICES, ...(BOOK_PRICES[book] ?? {}) });
 
 export const PRICE_LABELS: Record<keyof Prices, string> = {
   extBANGKOK: "ต่อ 30 วัน IT Square",
+  extTR: "ต่อ 30 วัน TR ศูนย์ราชการ (ตึก B)",
   extNONTHABURI: "ต่อ 30 วัน นนทบุรี",
   extRAYONG: "ต่อ 30 วัน ระยอง",
   vfs: "VFS กรุงเทพ",
@@ -293,7 +296,7 @@ export function closingText(book: LedgerBook, d: DayLedger): string {
   return L.join("\n");
 }
 
-const OFFICE_NOTE: Record<string, string> = { BANGKOK: "IT", NONTHABURI: "นนท์", RAYONG: "ระยอง", CHIANG_SAEN: "เชียงแสน", VFS_BANGKOK: "VFS", VFS_PATTAYA: "VFS พัทยา" };
+const OFFICE_NOTE: Record<string, string> = { BANGKOK: "IT", TR_BANGKOK: "TR ตึก B", NONTHABURI: "นนท์", RAYONG: "ระยอง", CHIANG_SAEN: "เชียงแสน", VFS_BANGKOK: "VFS", VFS_PATTAYA: "VFS พัทยา" };
 
 // ---------- statement (对账单) for books whose agent reads Chinese / English ----------
 // One row per job, payment or adjustment over a period, with a running
@@ -302,7 +305,7 @@ export type StatementRow = { day: string; client: string; sub: string; service: 
 export type Statement = { from: string; to: string; openingDue: number; rows: StatementRow[]; fees: number; tickets: number; received: number; due: number; lang: StatementLang };   // tickets = the part of fees that is flight tickets paid up front
 
 const EXT_ZH: Record<string, string> = {
-  BANGKOK: "续签30天 Extension · IT Square", NONTHABURI: "续签30天 Extension · 暖武里 Nonthaburi", RAYONG: "续签30天 Extension · 罗勇 Rayong",
+  BANGKOK: "续签30天 Extension · IT Square", TR_BANGKOK: "旅游签续签30天 Tourist visa extension · 政府大楼B座 Gov. Complex Bldg B", NONTHABURI: "续签30天 Extension · 暖武里 Nonthaburi", RAYONG: "续签30天 Extension · 罗勇 Rayong",
   VFS_BANGKOK: "续签30天 Extension · VFS 曼谷 Bangkok", VFS_PATTAYA: "续签30天 Extension · VFS 芭提雅 Pattaya",
 };
 function extraZh(label: string): string {
