@@ -130,7 +130,7 @@ export default function JobSummary({ jobs, month, onClose }: { jobs: Job[]; mont
                 {!(j.collect ?? 0) && (paid === "agent" || (showPrice && j.sale > 0)) && (
                   <div style={{ marginTop: 5 }}>
                     <span style={{ display: "inline-block", background: paid === "pending" ? "#fde68a" : "#dbeafe", color: paid === "pending" ? "#78350f" : "#1e40af", borderRadius: 8, padding: "4px 10px", fontSize: 14, fontWeight: 800 }}>
-                      {paid === "pending" ? "💰 ยังไม่จ่าย · 未付" : paid === "paid" ? "✔ จ่ายแล้ว · 已付" : "🤝 เก็บที่เอเย่นต์ · 代理结算"}{showPrice && j.sale > 0 ? ` ${money(j.sale)}` : ""}
+                      {paid === "pending" ? "💰 ยังไม่จ่าย · 未付" : paid === "paid" ? "✔ จ่ายแล้ว · 已付" : "🤝 ไม่เก็บ · 不收款"}{showPrice && j.sale > 0 ? ` ${money(j.sale)}` : ""}
                     </span>
                   </div>
                 )}
