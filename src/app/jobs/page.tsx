@@ -10,6 +10,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { JOB_STATUS, JOB_TYPES, type Job } from "@/lib/jobs/store";
 import { MAIN_AGENTS } from "@/lib/today/agents";
+import JobCollect from "@/components/JobCollect";
 
 const bkkToday = () => new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 10);
 const money = (n: number) => Math.round(n).toLocaleString("en-US");
@@ -21,6 +22,7 @@ export default function JobsPage() {
   const [month, setMonth] = useState(bkkToday().slice(0, 7));
   const [jobs, setJobs] = useState<Job[]>([]);
   const [edit, setEdit] = useState<Job | null>(null);
+  const [collect, setCollect] = useState<Job | null>(null);
   const [prevMonth, setPrevMonth] = useState("");
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
@@ -116,6 +118,8 @@ export default function JobsPage() {
         </section>
       )}
 
+      {collect && <JobCollect key={collect.id} job={collect} onClose={() => setCollect(null)} />}
+
       <section className="rounded-xl border border-slate-200 bg-white p-3">
         <table className="w-full text-sm">
           <thead><tr className="text-left text-xs text-slate-400"><th>วัน</th><th>ลูกค้า</th><th>ประเภท</th><th>เอเย่นต์</th><th>สถานะ</th><th className="text-right">ขาย</th><th className="text-right">ต้นทุน</th><th className="text-right">กำไร</th><th></th></tr></thead>
@@ -130,7 +134,7 @@ export default function JobsPage() {
                 <td className="text-right tabular-nums">{money(j.sale)}</td>
                 <td className="text-right tabular-nums text-slate-500" title={j.costNote}>{money(j.cost)}</td>
                 <td className={`text-right font-semibold tabular-nums ${j.sale - j.cost < 0 ? "text-rose-600" : "text-emerald-700"}`}>{money(j.sale - j.cost)}</td>
-                <td className="whitespace-nowrap text-right"><button className="text-xs text-indigo-600" onClick={() => { setEdit(j); setPrevMonth(j.day.slice(0, 7)); }}>แก้</button> <button className="ml-1 text-xs text-rose-500" onClick={() => void remove(j)}>ลบ</button></td>
+                <td className="whitespace-nowrap text-right"><button className="mr-1 rounded-md bg-amber-100 px-1.5 py-0.5 text-xs text-amber-800" title="ทำรูปค่าบริการที่ต้องชำระ" onClick={() => setCollect(j)}>💰 เก็บเงิน</button><button className="text-xs text-indigo-600" onClick={() => { setEdit(j); setPrevMonth(j.day.slice(0, 7)); }}>แก้</button> <button className="ml-1 text-xs text-rose-500" onClick={() => void remove(j)}>ลบ</button></td>
               </tr>
             ))}
             {sorted.length === 0 && <tr><td colSpan={9} className="py-3 text-center text-slate-400">ยังไม่มีงานในเดือนนี้ — กด ＋ งานใหม่</td></tr>}

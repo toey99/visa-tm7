@@ -27,7 +27,10 @@ function useBlobUrl(blob: Blob | null | undefined): string {
   return url;
 }
 
-const CollectCard = forwardRef<HTMLDivElement, { person: Person; meta: DayMeta; run?: boolean }>(function CollectCard({ person: p, meta, run = false }, ref) {
+// `label` / `service` / `hideOrder` let a long-stay job (/jobs) reuse the card:
+// the header shows the job instead of the office and there is no queue number.
+type Props = { person: Person; meta: DayMeta; run?: boolean; label?: string; service?: string; hideOrder?: boolean };
+const CollectCard = forwardRef<HTMLDivElement, Props>(function CollectCard({ person: p, meta, run = false, label, service, hideOrder = false }, ref) {
   // visa-run customers pay the driver on the day; extension customers pay at the counter
   const payAt = run ? "ชำระกับคนขับรถ · 请付给司机" : "ชำระที่เจ้าหน้าที่ · 请向工作人员付款";
   const footer = run ? "กรุณาแสดงรูปนี้กับคนขับรถตอนชำระเงิน · 付款时请向司机出示此图" : "กรุณาแสดงรูปนี้ตอนชำระเงิน · 付款时请出示此图";
@@ -54,7 +57,7 @@ const CollectCard = forwardRef<HTMLDivElement, { person: Person; meta: DayMeta; 
           <div style={{ fontSize: 13, opacity: 0.9, marginTop: 3 }}>应付服务费 · AMOUNT DUE</div>
         </div>
         <div style={{ textAlign: "right" }}>
-          <div style={{ fontSize: 11, letterSpacing: 2, opacity: 0.85 }}>{o.emoji} {o.summaryTitle}</div>
+          <div style={{ fontSize: 11, letterSpacing: 2, opacity: 0.85 }}>{label ?? `${o.emoji} ${o.summaryTitle}`}</div>
           <div style={{ fontSize: 17, fontWeight: 800, lineHeight: 1.2 }}>{dateTh}</div>
           <div style={{ fontSize: 12, opacity: 0.95 }}>{dateZh}</div>
         </div>
@@ -67,13 +70,14 @@ const CollectCard = forwardRef<HTMLDivElement, { person: Person; meta: DayMeta; 
             // eslint-disable-next-line @next/next/no-img-element
             ? <img src={faceUrl} alt="" style={{ width: 180, height: 234, objectFit: "cover", borderRadius: 10, boxShadow: "0 2px 8px rgba(0,0,0,.25)", display: "block" }} />
             : <div style={{ width: 180, height: 234, background: "#eee", borderRadius: 10 }} />}
-          <span style={{ position: "absolute", top: -8, left: -8, width: 30, height: 30, borderRadius: "50%", background: accent, color: "#fff", fontSize: 14, fontWeight: 800, display: "inline-flex", alignItems: "center", justifyContent: "center", boxShadow: "0 1px 4px rgba(0,0,0,.3)" }}>{String(p.order).padStart(2, "0")}</span>
+          {!hideOrder && <span style={{ position: "absolute", top: -8, left: -8, width: 30, height: 30, borderRadius: "50%", background: accent, color: "#fff", fontSize: 14, fontWeight: 800, display: "inline-flex", alignItems: "center", justifyContent: "center", boxShadow: "0 1px 4px rgba(0,0,0,.3)" }}>{String(p.order).padStart(2, "0")}</span>}
         </div>
         <div style={{ flex: 1, display: "flex", flexDirection: "column", justifyContent: "center", minWidth: 0 }}>
           <div style={{ fontFamily: "'Courier New', ui-monospace, monospace", fontSize: 30, fontWeight: 700, color: "#111", letterSpacing: 0.5, lineHeight: 1.1, wordBreak: "break-word" }}>{nameEn || "—"}</div>
           <div style={{ fontSize: 38, color: "#111", lineHeight: 1.2, marginTop: 2 }}>{f.chineseName || " "}</div>
           <div style={{ marginTop: 10, display: "flex", flexWrap: "wrap", gap: 8 }}>
             {f.passportNo && <span style={{ fontFamily: "'Courier New', ui-monospace, monospace", background: "#f1f5f9", color: "#0f172a", borderRadius: 8, padding: "4px 10px", fontSize: 16, fontWeight: 700, letterSpacing: 1 }}>🛂 {f.passportNo}</span>}
+            {service && <span style={{ background: accent, color: "#fff", borderRadius: 8, padding: "4px 10px", fontSize: 14, fontWeight: 700 }}>📋 {service}</span>}
             {f.nationality && <span style={{ background: "#f1f5f9", color: "#334155", borderRadius: 8, padding: "4px 10px", fontSize: 14, fontWeight: 700 }}>{f.nationality}</span>}
           </div>
         </div>
