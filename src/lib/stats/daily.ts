@@ -116,7 +116,7 @@ export async function statsRange(from: string, to: string): Promise<DayStats[]> 
 }
 
 /** Boards already prepared for the coming days (customers booked ahead) — read live, never stored. */
-export async function statsAhead(n = 30): Promise<DayStats[]> {
+export async function statsAhead(n = 30, extraDays: string[] = []): Promise<DayStats[]> {
   const today = bkkToday();
   const combos: { day: string; ns: "days" | "run"; office: OfficeId }[] = [];
   for (let i = 1; i <= Math.min(60, Math.max(1, n)); i++) {
@@ -127,7 +127,8 @@ export async function statsAhead(n = 30): Promise<DayStats[]> {
   const hit = await mapLimit(combos, 12, async (c) => {
     try { const m = await readManifest(boardFolder(c.ns, toKey(c.day), c.office)); return m && Object.keys(m.entries).length ? c.day : null; } catch { return null; }
   });
-  const days = [...new Set(hit.filter((d): d is string => !!d))].sort();
+  // extraDays: days with no board but with other booked work (long-stay jobs)
+  const days = [...new Set([...hit.filter((d): d is string => !!d), ...extraDays.filter((d) => d > today)])].sort();
   return mapLimit(days, 4, (d) => buildDayStats(d));
 }
 

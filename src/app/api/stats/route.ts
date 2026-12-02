@@ -21,8 +21,19 @@ export async function GET(req: NextRequest) {
     // ?ahead=30 → what is already booked on the boards of the coming days, priced like any other day
     if (q.get("ahead")) {
       const pricing = await loadPricing();
-      const ahead = (await statsAhead(Number(q.get("ahead")) || 30)).map((x) => summarize(x, pricing)).filter((d) => d.people > 0);
-      return NextResponse.json({ ahead, today: bkkToday() }, { headers: { "Cache-Control": "no-store" } });
+      const n = Number(q.get("ahead")) || 30;
+      // long-stay jobs already dated ahead count on their filing day here too
+      const jobs = (await jobsInRange(addDays(bkkToday(), 1), addDays(bkkToday(), Math.min(60, Math.max(1, n)))).catch(() => [])).filter((j) => j.status !== "ยกเลิก");
+      const ahead = (await statsAhead(n, jobs.map((j) => j.day))).map((x) => summarize(x, pricing));
+      for (const j of jobs) {
+        const d = ahead.find((x) => x.day === j.day);
+        if (!d) continue;
+        d.people += 1; d.jobs = (d.jobs ?? 0) + 1;
+        d.sale += j.sale; d.cost += j.cost; d.profit = d.sale - d.cost;
+        d.toCollect += j.collect ?? 0;   // cash to take from the customer on site
+      }
+      const booked = ahead.filter((d) => d.people > 0);
+      return NextResponse.json({ ahead: booked, today: bkkToday() }, { headers: { "Cache-Control": "no-store" } });
     }
     const to = safeDay(q.get("to")) ?? bkkToday();
     const from = safeDay(q.get("from")) ?? addDays(to, -29);

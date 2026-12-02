@@ -340,7 +340,7 @@ function AheadCard() {
                     <tr key={d.day} className="border-t border-slate-100">
                       <td className="py-1 font-semibold text-slate-700">{wd(d.day)} {dm(d.day)}</td>
                       <td className="text-right tabular-nums">{d.people}</td>
-                      <td className="text-xs text-slate-600">{OFFICE_ORDER.filter((o) => d.byOffice[o.key]).map((o) => `${o.label} ${d.byOffice[o.key]}`).join(" · ")}{d.vip ? ` · VIP ${d.vip}` : ""}{d.run30 ? ` · +30 วัน ${d.run30}` : ""}</td>
+                      <td className="text-xs text-slate-600">{OFFICE_ORDER.filter((o) => d.byOffice[o.key]).map((o) => `${o.label} ${d.byOffice[o.key]}`).join(" · ")}{d.vip ? ` · VIP ${d.vip}` : ""}{d.run30 ? ` · +30 วัน ${d.run30}` : ""}{d.jobs ? ` · 🗂 วีซ่ายาว ${d.jobs}` : ""}</td>
                       <td className="text-right tabular-nums">{money(d.sale)}</td>
                       <td className="text-right tabular-nums text-slate-500">{money(d.cost)}</td>
                       <td className="text-right font-semibold tabular-nums text-emerald-700">{money(d.profit)}</td>
@@ -350,7 +350,7 @@ function AheadCard() {
               </table>
             </div>
           )}
-          <p className="mt-1.5 text-[11px] text-slate-500">คิดจากลูกค้าที่คีย์ไว้บนบอร์ดของวันพรุ่งนี้เป็นต้นไป ราคาตามตาราง ⚙️ · ไม่นับคนที่ยกเลิก · ยังไม่รวมอยู่ในยอดขาย/กำไรด้านบน</p>
+          <p className="mt-1.5 text-[11px] text-slate-500">คิดจากลูกค้าที่คีย์ไว้บนบอร์ดของวันพรุ่งนี้เป็นต้นไป + งานวีซ่ายาวที่ลงวันยื่นไว้ล่วงหน้า ราคาตามตาราง ⚙️ · ไม่นับคนที่ยกเลิก · ยังไม่รวมอยู่ในยอดขาย/กำไรด้านบน</p>
         </>
       )}
     </section>
