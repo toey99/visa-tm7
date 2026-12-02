@@ -30,7 +30,7 @@ export async function GET(req: NextRequest) {
         if (!d) continue;
         d.people += 1; d.jobs = (d.jobs ?? 0) + 1;
         d.sale += j.sale; d.cost += j.cost; d.profit = d.sale - d.cost;
-        d.toCollect += j.collect ?? 0;   // cash to take from the customer on site
+        if (j.collected) d.collected += j.collect ?? 0; else d.toCollect += j.collect ?? 0;   // cash to take from the customer on site
       }
       const booked = ahead.filter((d) => d.people > 0);
       return NextResponse.json({ ahead: booked, today: bkkToday() }, { headers: { "Cache-Control": "no-store" } });
@@ -46,6 +46,7 @@ export async function GET(req: NextRequest) {
       if (!d) continue;
       d.people += 1; d.jobs = (d.jobs ?? 0) + 1;
       d.sale += j.sale; d.cost += j.cost; d.profit = d.sale - d.cost;
+      if (j.collected) d.collected += j.collect ?? 0; else d.toCollect += j.collect ?? 0;   // cash on site for this job
       const a = j.agent || "ลูกค้าตรง";
       const ag = (d.byAgent[a] ??= { people: 0, sale: 0, cost: 0 });
       ag.people += 1; ag.sale += j.sale; ag.cost += j.cost;

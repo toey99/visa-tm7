@@ -43,6 +43,7 @@ export type Job = {
   note?: string;
   paid?: "pending" | "paid" | "agent";
   collect?: number;         // cash to take from the customer on site (0 = nothing to collect there)
+  collected?: boolean;      // that cash is in our hands → counter money on the dashboard, credit in the agent ledger
   photoAt?: string;         // set when a customer photo is stored (jobphoto/<id>.jpg); also the cache key
   createdAt: string;
   updatedAt: string;

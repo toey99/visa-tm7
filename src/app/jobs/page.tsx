@@ -40,6 +40,17 @@ export default function JobsPage() {
   }
   useEffect(() => { void load(month); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [month]);
 
+  // one tap at the counter: the cash is in hand (or undo)
+  async function toggleCollected(j: Job) {
+    setBusy("กำลังบันทึก…"); setError("");
+    try {
+      const r = await fetch("/api/jobs", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ job: { ...j, collected: !j.collected } }) });
+      const x = await r.json(); if (!r.ok) throw new Error(x.error);
+      await load();
+    } catch (e) { setError(e instanceof Error ? e.message : String(e)); }
+    finally { setBusy(""); }
+  }
+
   async function save() {
     if (!edit) return;
     setBusy("กำลังบันทึก…"); setError("");
@@ -124,6 +135,7 @@ export default function JobsPage() {
             <L label="วันนัดรับผล"><input type="date" className={inp} value={edit.dueDay ?? ""} onChange={(e) => setEdit({ ...edit, dueDay: e.target.value })} /></L>
             <L label="การเงิน"><select className={inp} value={edit.paid ?? "pending"} onChange={(e) => setEdit({ ...edit, paid: e.target.value as Job["paid"] })}><option value="pending">ยังไม่จ่าย</option><option value="paid">จ่ายแล้ว</option><option value="agent">เก็บที่เอเย่นต์</option></select></L>
             <L label="💰 เก็บเงินสดหน้างาน (บาท)"><input className={`${inp} bg-amber-50`} inputMode="numeric" value={edit.collect || ""} onChange={(e) => setEdit({ ...edit, collect: Number(e.target.value.replace(/[^\d.]/g, "")) || 0 })} placeholder="ไม่เก็บ = เว้นว่าง" /></L>
+            {edit.collect ? <label className="flex items-end gap-1.5 pb-1.5 text-xs text-slate-700"><input type="checkbox" checked={!!edit.collected} onChange={(e) => setEdit({ ...edit, collected: e.target.checked })} />✅ เก็บเงินสดแล้ว</label> : null}
             <L label="หมายเหตุ"><input className={inp} value={edit.note ?? ""} onChange={(e) => setEdit({ ...edit, note: e.target.value })} /></L>
             <div className="col-span-2 flex items-center gap-2 text-xs text-slate-600 sm:col-span-3">
               {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -151,7 +163,7 @@ export default function JobsPage() {
             {sorted.map((j) => (
               <tr key={j.id} className={`border-t border-slate-100 ${j.status === "ยกเลิก" ? "opacity-50" : ""}`}>
                 <td className="py-1 whitespace-nowrap">{dm(j.day)}</td>
-                <td>{jobPhotoUrl(j) ? /* eslint-disable-next-line @next/next/no-img-element */ <img src={jobPhotoUrl(j)} alt="" className="float-left mr-2 h-9 w-7 rounded object-cover" /> : null}<div className="font-medium">{j.customer}{j.cn ? <span className="ml-1 text-slate-500">{j.cn}</span> : null}</div><div className="text-[11px] text-slate-400">{j.passportNo}{j.note ? ` · ${j.note}` : ""}{j.collect ? <span className="ml-1 rounded bg-amber-100 px-1 font-semibold text-amber-800">💰 เก็บหน้างาน {money(j.collect)}</span> : null}</div></td>
+                <td>{jobPhotoUrl(j) ? /* eslint-disable-next-line @next/next/no-img-element */ <img src={jobPhotoUrl(j)} alt="" className="float-left mr-2 h-9 w-7 rounded object-cover" /> : null}<div className="font-medium">{j.customer}{j.cn ? <span className="ml-1 text-slate-500">{j.cn}</span> : null}</div><div className="text-[11px] text-slate-400">{j.passportNo}{j.note ? ` · ${j.note}` : ""}</div>{j.collect ? <button type="button" title="กดเมื่อรับเงินสดจากลูกค้าแล้ว (กดอีกครั้งเพื่อยกเลิก)" onClick={() => void toggleCollected(j)} className={`mt-0.5 rounded-md px-1.5 py-0.5 text-[11px] font-semibold ${j.collected ? "bg-emerald-100 text-emerald-800" : "bg-amber-200 text-amber-900"}`}>{j.collected ? `✅ เก็บเงินสดแล้ว ${money(j.collect)}` : `💰 รอเก็บหน้างาน ${money(j.collect)} — กดเมื่อเก็บแล้ว`}</button> : null}</td>
                 <td className="text-xs">{j.type}</td>
                 <td className="text-xs">{j.agent}</td>
                 <td className="text-xs">{j.status}{j.dueDay ? <span className="text-slate-400"> · นัด {dm(j.dueDay)}</span> : null}</td>
