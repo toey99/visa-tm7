@@ -42,6 +42,7 @@ export type Job = {
   dueDay?: string;          // YYYY-MM-DD — result / pick-up date
   note?: string;
   paid?: "pending" | "paid" | "agent";
+  collect?: number;         // cash to take from the customer on site (0 = nothing to collect there)
   photoAt?: string;         // set when a customer photo is stored (jobphoto/<id>.jpg); also the cache key
   createdAt: string;
   updatedAt: string;

@@ -20,7 +20,7 @@ const JOB_COLORS = { accent: "#65a30d", bg: "linear-gradient(135deg,#ecfccb,#fbf
 const inp = "w-full rounded-lg border border-slate-300 px-2 py-1.5 text-sm";
 
 export default function JobCollect({ job, onClose }: { job: Job; onClose: () => void }) {
-  const [amount, setAmount] = useState(job.sale || 0);
+  const [amount, setAmount] = useState(job.collect || job.sale || 0);
   // collecting is usually tomorrow at the office; a job already dated ahead keeps its day
   const [day, setDay] = useState(job.day > bkk() ? job.day : bkk(1));
   const [note, setNote] = useState("");

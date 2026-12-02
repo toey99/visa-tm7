@@ -408,7 +408,9 @@ export async function jpegPreview(png: Blob, maxWidth = 1000, quality = 0.8): Pr
 export async function captureNode(el: HTMLElement, pixelRatio = 2): Promise<Blob | null> {
   const hti = await getHtmlToImage();
   await waitForImages(el);
-  const opts = { pixelRatio, cacheBust: false, backgroundColor: "#ffffff" };
+  // includeQueryParams: html-to-image caches images by URL *without* the query string by default,
+  // so /api/jobs/photo?id=A and ?id=B came out as the same face
+  const opts = { pixelRatio, cacheBust: false, backgroundColor: "#ffffff", includeQueryParams: true };
   el.setAttribute("data-export", "1");
   await new Promise((r) => requestAnimationFrame(() => r(null)));
   try {
