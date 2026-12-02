@@ -34,6 +34,7 @@ export type Pricing = {
     runWet: number;                        // extra the checkpoint charges for a water-damaged passport
     cambodia: number;
     overstayPerDay: number;                // the fine we pay at the counter
+    overstayBaseRun: number;               // visa run: what the border side charges per overstay case, on top of the fine
     vip: number;
     transfer: number;                      // 📕 paid to the officer per transfer
     d90: number;
@@ -75,7 +76,8 @@ export const DEFAULT_PRICING: Pricing = {
     run30: 4000,          // assumed = Chiang Saen extension cost; confirm
     runWet: 3000,
     cambodia: 7500,
-    overstayPerDay: 500,  // the fine itself; the 2,000 handling is margin
+    overstayPerDay: 500,  // the fine itself; on the extension boards the 2,000 handling is margin
+    overstayBaseRun: 2000, // visa run: the border side takes the 2,000 too — cost = 2,000 + 500/day, same as what we send them
     vip: 500,
     transfer: 1000,
     d90: 500,

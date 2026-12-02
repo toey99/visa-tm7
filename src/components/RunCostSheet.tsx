@@ -35,7 +35,7 @@ export function costOfRow(r: RunCostRow, p: Pricing) {
   const ext = r.run30 ? p.cost.run30 : 0;
   const kh = r.cambodia ? p.cost.cambodia : 0;
   const lao = r.indian ? p.cost.runIndian : 0;
-  const fine = r.overstayDays > 0 ? p.cost.overstayPerDay * r.overstayDays : 0;
+  const fine = r.overstayDays > 0 ? (p.cost.overstayBaseRun ?? 0) + p.cost.overstayPerDay * r.overstayDays : 0;
   const wet = r.wet ? p.cost.runWet : 0;
   return { base, ext, kh, lao, fine, wet, total: base + ext + kh + lao + fine + wet };
 }
@@ -63,7 +63,7 @@ const RunCostSheet = forwardRef<HTMLDivElement, { rows: RunCostRow[]; date: stri
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 10 }}>
         <div>
           <div style={{ fontSize: 22, fontWeight: 800, color: "#7c2d12" }}>💰 ต้นทุนด่าน · VISA RUN {date}</div>
-          <div style={{ fontSize: 12, color: "#9a3412", marginTop: 2 }}>ค่าเหมาต่อหัวตามจำนวนคนในรถ: 1 คน {n(rate[1])} · 2 คน {n(rate[2])} · 3 คน {n(rate[3])} · 4 คน {n(rate[4])}{anyExt ? ` · ต่อ 30 วัน +${n(pricing.cost.run30)}` : ""}{anyKh ? ` · 🐻 +${n(pricing.cost.cambodia)}` : ""}{anyLao ? ` · 🇮🇳 วีซ่าลาว +${n(pricing.cost.runIndian)}` : ""}{anyFine ? ` · 🐢 ค่าปรับ ${n(pricing.cost.overstayPerDay)}/วัน` : ""}</div>
+          <div style={{ fontSize: 12, color: "#9a3412", marginTop: 2 }}>ค่าเหมาต่อหัวตามจำนวนคนในรถ: 1 คน {n(rate[1])} · 2 คน {n(rate[2])} · 3 คน {n(rate[3])} · 4 คน {n(rate[4])}{anyExt ? ` · ต่อ 30 วัน +${n(pricing.cost.run30)}` : ""}{anyKh ? ` · 🐻 +${n(pricing.cost.cambodia)}` : ""}{anyLao ? ` · 🇮🇳 วีซ่าลาว +${n(pricing.cost.runIndian)}` : ""}{anyFine ? ` · 🐢 ค่าปรับ ${n(pricing.cost.overstayBaseRun ?? 0)} + ${n(pricing.cost.overstayPerDay)}/วัน` : ""}</div>
         </div>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", justifyContent: "flex-end" }}>
           {carsUsed.map((c) => { const k = rows.filter((r) => r.carId === c.id).length; const t = CAR_TINT[c.id] ?? { bg: "#f1f5f9", edge: "#cbd5e1" }; return <span key={c.id} style={{ background: t.bg, border: `2px solid ${t.edge}`, borderRadius: 999, padding: "3px 12px", fontSize: 13, fontWeight: 700 }}>{c.color} {c.plate.replace(/\D/g, "")} · {k} คน</span>; })}
