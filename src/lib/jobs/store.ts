@@ -42,12 +42,15 @@ export type Job = {
   dueDay?: string;          // YYYY-MM-DD — result / pick-up date
   note?: string;
   paid?: "pending" | "paid" | "agent";
+  photoAt?: string;         // set when a customer photo is stored (jobphoto/<id>.jpg); also the cache key
   createdAt: string;
   updatedAt: string;
 };
 
 const monthOf = (day: string) => day.slice(0, 7);
 const pathOf = (month: string) => `jobs/${month}.json`;
+/** URL of a job's customer photo ("" when it has none). */
+export const jobPhotoUrl = (j: { id: string; photoAt?: string }) => (j.photoAt ? `/api/jobs/photo?id=${j.id}&v=${encodeURIComponent(j.photoAt)}` : "");
 
 export async function listJobs(month: string): Promise<Job[]> {
   if (!/^\d{4}-\d{2}$/.test(month)) return [];
