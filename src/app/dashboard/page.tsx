@@ -483,6 +483,7 @@ function PricingPanel({ pricing, onSaved }: { pricing: Pricing; onSaved: () => v
           ["overstay ค่าดำเนินการ (ขาย)", p.sale.overstayBase, (v: number) => setP({ ...p, sale: { ...p.sale, overstayBase: v } })],
           ["overstay ค่าปรับ/วัน (ขาย)", p.sale.overstayPerDay, (v: number) => setP({ ...p, sale: { ...p.sale, overstayPerDay: v } })],
           ["overstay ค่าปรับ/วัน (ต้นทุน)", p.cost.overstayPerDay, (v: number) => setP({ ...p, cost: { ...p.cost, overstayPerDay: v } })],
+          ["overstay วีซ่ารัน ค่าดำเนินการด่าน (ต้นทุน)", p.cost.overstayBaseRun, (v: number) => setP({ ...p, cost: { ...p.cost, overstayBaseRun: v } })],
           ["VIP ขาย", p.sale.vip, (v: number) => setP({ ...p, sale: { ...p.sale, vip: v } })],
           ["VIP ต้นทุน", p.cost.vip, (v: number) => setP({ ...p, cost: { ...p.cost, vip: v } })],
           ["📕 ย้ายเล่ม ขาย (เอเจนต์)", p.sale.transfer, (v: number) => setP({ ...p, sale: { ...p.sale, transfer: v } })],
