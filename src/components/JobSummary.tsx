@@ -50,7 +50,9 @@ export default function JobSummary({ jobs, month, onClose }: { jobs: Job[]; mont
     return [...l].sort((a, b) => a.day.localeCompare(b.day) || a.customer.localeCompare(b.customer));
   }, [mine, scope, day]);
   const total = list.reduce((s, j) => s + (j.sale || 0), 0);
-  const unpaid = list.filter((j) => (j.paid ?? "pending") === "pending");
+  const cash = list.filter((j) => (j.collect ?? 0) > 0);
+  const cashSum = cash.reduce((s, j) => s + (j.collect ?? 0), 0);
+  const unpaid = list.filter((j) => (j.paid ?? "pending") === "pending" && !(j.collect ?? 0));
   const unpaidSum = unpaid.reduce((s, j) => s + (j.sale || 0), 0);
   const [yy, mm] = month.split("-");
   const when = scope === "day" ? dTh(day) : `${TH_MONTHS[Number(mm) - 1]} ${Number(yy) + 543}`;
@@ -119,13 +121,20 @@ export default function JobSummary({ jobs, month, onClose }: { jobs: Job[]; mont
               <div style={{ flex: "0 0 auto", textAlign: "right" }}>
                 <div style={{ display: "inline-block", background: st.bg, color: st.fg, borderRadius: 8, padding: "4px 10px", fontSize: 13, fontWeight: 800 }}>{st.icon} {j.status} · {st.zh}</div>
                 {j.dueDay && <div style={{ fontSize: 12, color: "#475569", marginTop: 4, fontWeight: 700 }}>📅 นัดรับ · 取件 {dm(j.dueDay)}</div>}
-                {showPrice && j.sale > 0 && (
+                {/* cash to take from the customer on site — always shown, it is the instruction for the day */}
+                {(j.collect ?? 0) > 0 && (
+                  <div style={{ marginTop: 5 }}>
+                    <span style={{ display: "inline-block", background: "#ffeb3b", color: "#7a1020", borderRadius: 8, padding: "5px 12px", fontSize: 16, fontWeight: 900, border: "2px solid #f59e0b" }}>💰 เก็บเงินสดหน้างาน · 现场收现金 {money(j.collect ?? 0)}</span>
+                  </div>
+                )}
+                {!(j.collect ?? 0) && (paid === "agent" || (showPrice && j.sale > 0)) && (
                   <div style={{ marginTop: 5 }}>
                     <span style={{ display: "inline-block", background: paid === "pending" ? "#fde68a" : "#dbeafe", color: paid === "pending" ? "#78350f" : "#1e40af", borderRadius: 8, padding: "4px 10px", fontSize: 14, fontWeight: 800 }}>
-                      {paid === "pending" ? "💰 ยังไม่จ่าย · 未付" : paid === "paid" ? "✔ จ่ายแล้ว · 已付" : "🤝 เก็บที่เอเย่นต์ · 记账"} {money(j.sale)}
+                      {paid === "pending" ? "💰 ยังไม่จ่าย · 未付" : paid === "paid" ? "✔ จ่ายแล้ว · 已付" : "🤝 เก็บที่เอเย่นต์ · 代理结算"}{showPrice && j.sale > 0 ? ` ${money(j.sale)}` : ""}
                     </span>
                   </div>
                 )}
+                {(j.collect ?? 0) > 0 && showPrice && j.sale > 0 && <div style={{ fontSize: 12, color: "#475569", marginTop: 3, fontWeight: 700 }}>ราคา · 价格 {money(j.sale)}</div>}
               </div>
             </div>
           );
@@ -136,6 +145,7 @@ export default function JobSummary({ jobs, month, onClose }: { jobs: Job[]; mont
       <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between", marginTop: 12, position: "relative", gap: 12 }}>
         <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
           <span style={{ background: "#fff", color: ACCENT, borderRadius: 10, padding: "6px 14px", fontSize: 16, fontWeight: 800 }}>👥 {list.length} เคส · {list.length} 件</span>
+          {cashSum > 0 && <span style={{ background: "#ffeb3b", color: "#7a1020", borderRadius: 10, padding: "6px 14px", fontSize: 16, fontWeight: 800 }}>💰 ต้องเก็บหน้างาน {cash.length} คน รวม {money(cashSum)} บาท</span>}
           {showPrice && total > 0 && <span style={{ background: "#e0e7ff", color: "#3730a3", borderRadius: 10, padding: "6px 14px", fontSize: 16, fontWeight: 800 }}>รวม · 合计 {money(total)} บาท</span>}
           {showPrice && unpaidSum > 0 && <span style={{ background: "#fde68a", color: "#78350f", borderRadius: 10, padding: "6px 14px", fontSize: 16, fontWeight: 800 }}>💰 ยังไม่จ่าย {unpaid.length} เคส · 未付 {money(unpaidSum)}</span>}
         </div>

@@ -123,6 +123,7 @@ export default function JobsPage() {
             <L label="ต้นทุนมีอะไรบ้าง"><input className={inp} value={edit.costNote ?? ""} onChange={(e) => setEdit({ ...edit, costNote: e.target.value })} placeholder="ค่าธรรมเนียม 2,000 + …" /></L>
             <L label="วันนัดรับผล"><input type="date" className={inp} value={edit.dueDay ?? ""} onChange={(e) => setEdit({ ...edit, dueDay: e.target.value })} /></L>
             <L label="การเงิน"><select className={inp} value={edit.paid ?? "pending"} onChange={(e) => setEdit({ ...edit, paid: e.target.value as Job["paid"] })}><option value="pending">ยังไม่จ่าย</option><option value="paid">จ่ายแล้ว</option><option value="agent">เก็บที่เอเย่นต์</option></select></L>
+            <L label="💰 เก็บเงินสดหน้างาน (บาท)"><input className={`${inp} bg-amber-50`} inputMode="numeric" value={edit.collect || ""} onChange={(e) => setEdit({ ...edit, collect: Number(e.target.value.replace(/[^\d.]/g, "")) || 0 })} placeholder="ไม่เก็บ = เว้นว่าง" /></L>
             <L label="หมายเหตุ"><input className={inp} value={edit.note ?? ""} onChange={(e) => setEdit({ ...edit, note: e.target.value })} /></L>
             <div className="col-span-2 flex items-center gap-2 text-xs text-slate-600 sm:col-span-3">
               {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -150,7 +151,7 @@ export default function JobsPage() {
             {sorted.map((j) => (
               <tr key={j.id} className={`border-t border-slate-100 ${j.status === "ยกเลิก" ? "opacity-50" : ""}`}>
                 <td className="py-1 whitespace-nowrap">{dm(j.day)}</td>
-                <td>{jobPhotoUrl(j) ? /* eslint-disable-next-line @next/next/no-img-element */ <img src={jobPhotoUrl(j)} alt="" className="float-left mr-2 h-9 w-7 rounded object-cover" /> : null}<div className="font-medium">{j.customer}{j.cn ? <span className="ml-1 text-slate-500">{j.cn}</span> : null}</div><div className="text-[11px] text-slate-400">{j.passportNo}{j.note ? ` · ${j.note}` : ""}</div></td>
+                <td>{jobPhotoUrl(j) ? /* eslint-disable-next-line @next/next/no-img-element */ <img src={jobPhotoUrl(j)} alt="" className="float-left mr-2 h-9 w-7 rounded object-cover" /> : null}<div className="font-medium">{j.customer}{j.cn ? <span className="ml-1 text-slate-500">{j.cn}</span> : null}</div><div className="text-[11px] text-slate-400">{j.passportNo}{j.note ? ` · ${j.note}` : ""}{j.collect ? <span className="ml-1 rounded bg-amber-100 px-1 font-semibold text-amber-800">💰 เก็บหน้างาน {money(j.collect)}</span> : null}</div></td>
                 <td className="text-xs">{j.type}</td>
                 <td className="text-xs">{j.agent}</td>
                 <td className="text-xs">{j.status}{j.dueDay ? <span className="text-slate-400"> · นัด {dm(j.dueDay)}</span> : null}</td>
