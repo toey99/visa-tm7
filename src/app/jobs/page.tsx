@@ -11,6 +11,7 @@ import { useEffect, useMemo, useState } from "react";
 import { JOB_STATUS, JOB_TYPES, type Job } from "@/lib/jobs/store";
 import { MAIN_AGENTS } from "@/lib/today/agents";
 import JobCollect from "@/components/JobCollect";
+import JobSummary from "@/components/JobSummary";
 
 const bkkToday = () => new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 10);
 const money = (n: number) => Math.round(n).toLocaleString("en-US");
@@ -23,6 +24,7 @@ export default function JobsPage() {
   const [jobs, setJobs] = useState<Job[]>([]);
   const [edit, setEdit] = useState<Job | null>(null);
   const [collect, setCollect] = useState<Job | null>(null);
+  const [summaryOn, setSummaryOn] = useState(false);
   const [prevMonth, setPrevMonth] = useState("");
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
@@ -75,7 +77,8 @@ export default function JobsPage() {
         <h1 className="text-xl font-bold text-indigo-700">🗂 วีซ่ายาว</h1>
         <div className="ml-auto flex items-center gap-1">
           <input type="month" className={inp} value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} />
-          <button className="rounded-lg bg-indigo-600 px-3 py-1.5 text-sm font-semibold text-white" onClick={startNew}>＋ งานใหม่</button>
+          <button className="whitespace-nowrap rounded-lg bg-pink-100 px-3 py-1.5 text-sm font-semibold text-pink-700" onClick={() => setSummaryOn(true)}>🖼 Summary</button>
+          <button className="whitespace-nowrap rounded-lg bg-indigo-600 px-3 py-1.5 text-sm font-semibold text-white" onClick={startNew}>＋ งานใหม่</button>
         </div>
       </header>
       <p className="mb-3 text-xs text-slate-500">งานที่ไม่จบในวัน (Non-O / Non-B / Non-ED / เกษียณ / DTV …) ใส่ยอดขายและต้นทุนรวมต่อเคส — เข้า Dashboard และบัญชีเอเย่นต์ตามวันที่ยื่น</p>
@@ -118,6 +121,7 @@ export default function JobsPage() {
         </section>
       )}
 
+      {summaryOn && <JobSummary jobs={jobs} month={month} onClose={() => setSummaryOn(false)} />}
       {collect && <JobCollect key={collect.id} job={collect} onClose={() => setCollect(null)} />}
 
       <section className="rounded-xl border border-slate-200 bg-white p-3">
