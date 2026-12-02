@@ -29,14 +29,14 @@ function useBlobUrl(blob: Blob | null | undefined): string {
 
 // `label` / `service` / `hideOrder` let a long-stay job (/jobs) reuse the card:
 // the header shows the job instead of the office and there is no queue number.
-type Props = { person: Person; meta: DayMeta; run?: boolean; label?: string; service?: string; hideOrder?: boolean };
-const CollectCard = forwardRef<HTMLDivElement, Props>(function CollectCard({ person: p, meta, run = false, label, service, hideOrder = false }, ref) {
+type Props = { person: Person; meta: DayMeta; run?: boolean; label?: string; service?: string; hideOrder?: boolean; colors?: { accent: string; bg: string } };
+const CollectCard = forwardRef<HTMLDivElement, Props>(function CollectCard({ person: p, meta, run = false, label, service, hideOrder = false, colors }, ref) {
   // visa-run customers pay the driver on the day; extension customers pay at the counter
   const payAt = run ? "ชำระกับคนขับรถ · 请付给司机" : "ชำระที่เจ้าหน้าที่ · 请向工作人员付款";
   const footer = run ? "กรุณาแสดงรูปนี้กับคนขับรถตอนชำระเงิน · 付款时请向司机出示此图" : "กรุณาแสดงรูปนี้ตอนชำระเงิน · 付款时请出示此图";
   const f = p.fields;
   const o = OFFICES[meta.office];
-  const accent = o.summaryAccent;
+  const accent = colors?.accent ?? o.summaryAccent;
   const face = p.photo ?? p.files.find((x) => x.kind === "selfie")?.blob ?? p.files.find((x) => x.kind === "passport")?.blob ?? null;
   const faceUrl = useBlobUrl(face);
   const amount = Number(f.amount) || 0;
@@ -46,7 +46,7 @@ const CollectCard = forwardRef<HTMLDivElement, Props>(function CollectCard({ per
   const nameEn = [f.lastName, f.firstName].filter(Boolean).join(" ");
 
   return (
-    <div ref={ref} style={{ width: 720, padding: 20, background: o.summaryBg, fontFamily: FONT, position: "relative", overflow: "hidden", boxSizing: "border-box" }}>
+    <div ref={ref} style={{ width: 720, padding: 20, background: colors?.bg ?? o.summaryBg, fontFamily: FONT, position: "relative", overflow: "hidden", boxSizing: "border-box" }}>
       <div style={{ position: "absolute", right: -70, top: -70, width: 240, height: 240, borderRadius: "50%", background: accent, opacity: 0.08 }} />
       <div style={{ position: "absolute", left: -60, bottom: -90, width: 200, height: 200, borderRadius: "50%", background: accent, opacity: 0.06 }} />
 

@@ -26,7 +26,7 @@ export async function POST(req: NextRequest) {
       status: (JOB_STATUS as readonly string[]).includes(String(j.status)) ? (j.status as Job["status"]) : "ยื่นแล้ว",
       dueDay: /^\d{4}-\d{2}-\d{2}$/.test(String(j.dueDay)) ? String(j.dueDay) : "", note: s(j.note, 1000),
       paid: j.paid === "paid" || j.paid === "agent" ? j.paid : "pending",
-      createdAt: s(j.createdAt), updatedAt: "",
+      photoAt: s(j.photoAt, 40), createdAt: s(j.createdAt), updatedAt: "",
     };
     if (body.prevMonth && body.prevMonth !== job.day.slice(0, 7)) await removeJob(body.prevMonth, job.id);
     return NextResponse.json({ job: await saveJob(job) }, { headers: { "Cache-Control": "no-store" } });

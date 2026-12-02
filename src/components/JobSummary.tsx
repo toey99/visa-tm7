@@ -9,12 +9,15 @@
 // result date, price). Jobs keep no photo, so it is a list, not a face grid.
 
 import { useMemo, useRef, useState } from "react";
-import type { Job } from "@/lib/jobs/store";
+import { jobPhotoUrl, type Job } from "@/lib/jobs/store";
 import { captureNode, downloadBlob } from "@/lib/today/clientTools";
 
 const FONT = "system-ui, 'Noto Sans Thai', 'Noto Sans SC', 'Segoe UI Emoji', 'Apple Color Emoji', sans-serif";
 const MONO = "'Courier New', ui-monospace, monospace";
-const ACCENT = "#ec4899";
+// pastel lime — no office board or agent sheet uses it
+const ACCENT = "#65a30d";
+const HEAD = "linear-gradient(120deg,#a3e635,#bef264 60%,#d9f99d)";
+const INK = "#1a2e05";
 const TH_MONTHS = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
 const dTh = (d: string) => (d ? `${Number(d.slice(8, 10))} ${TH_MONTHS[Number(d.slice(5, 7)) - 1]} ${Number(d.slice(0, 4)) + 543}` : "");
 const dm = (d: string) => (d ? `${d.slice(8, 10)}/${d.slice(5, 7)}` : "");
@@ -26,7 +29,7 @@ const STATUS: Record<string, { zh: string; bg: string; fg: string; icon: string 
   "ไม่ผ่าน": { zh: "未通过", bg: "#ffe4e6", fg: "#9f1239", icon: "⛔" },
 };
 type Scope = "day" | "month" | "pending";
-const chip = (on: boolean) => `rounded-full px-3 py-0.5 text-xs ${on ? "bg-pink-500 text-white" : "border border-slate-300 bg-white text-slate-700"}`;
+const chip = (on: boolean) => `rounded-full px-3 py-0.5 text-xs ${on ? "bg-lime-500 text-white" : "border border-slate-300 bg-white text-slate-700"}`;
 
 export default function JobSummary({ jobs, month, onClose }: { jobs: Job[]; month: string; onClose: () => void }) {
   const live = useMemo(() => jobs.filter((j) => j.status !== "ยกเลิก"), [jobs]);
@@ -74,11 +77,11 @@ export default function JobSummary({ jobs, month, onClose }: { jobs: Job[]; mont
   }
 
   const sheet = (
-    <div style={{ width: 900, padding: 20, background: "linear-gradient(135deg,#fdf2f8 0%,#fce7f3 55%,#ede9fe 100%)", fontFamily: FONT, position: "relative", overflow: "hidden", boxSizing: "border-box" }}>
+    <div style={{ width: 900, padding: 20, background: "linear-gradient(135deg,#f7fee7 0%,#ecfccb 55%,#fef9c3 100%)", fontFamily: FONT, position: "relative", overflow: "hidden", boxSizing: "border-box" }}>
       <div style={{ position: "absolute", right: -80, top: -80, width: 260, height: 260, borderRadius: "50%", background: ACCENT, opacity: 0.07 }} />
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", background: ACCENT, color: "#fff", borderRadius: 16, padding: "14px 20px", boxShadow: "0 4px 14px rgba(0,0,0,.12)", position: "relative" }}>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", background: HEAD, color: INK, borderRadius: 16, padding: "14px 20px", boxShadow: "0 4px 14px rgba(0,0,0,.12)", position: "relative" }}>
         <div>
-          <div style={{ fontSize: 24, fontWeight: 800, lineHeight: 1.1 }}>🗂 LONG STAY VISA<span style={{ marginLeft: 10, fontSize: 15, fontWeight: 700, background: "rgba(255,255,255,.25)", borderRadius: 999, padding: "3px 12px", verticalAlign: "middle" }}>🏢 {agent}</span></div>
+          <div style={{ fontSize: 24, fontWeight: 800, lineHeight: 1.1 }}>🗂 LONG STAY VISA<span style={{ marginLeft: 10, fontSize: 15, fontWeight: 700, background: "rgba(255,255,255,.6)", borderRadius: 999, padding: "3px 12px", verticalAlign: "middle" }}>🏢 {agent}</span></div>
           <div style={{ fontSize: 13, opacity: 0.92, marginTop: 4 }}>วีซ่าระยะยาว · 长期签证 · {scopeLabel}</div>
         </div>
         <div style={{ textAlign: "right" }}>
@@ -87,13 +90,19 @@ export default function JobSummary({ jobs, month, onClose }: { jobs: Job[]; mont
         </div>
       </div>
 
-      <div style={{ background: "rgba(255,255,255,.95)", borderRadius: 16, padding: "6px 16px", marginTop: 12, boxShadow: "0 2px 10px rgba(0,0,0,.05)", position: "relative" }}>
+      <div style={{ background: "rgba(255,255,255,.95)", borderRadius: 16, padding: "8px 18px", marginTop: 12, boxShadow: "0 2px 10px rgba(0,0,0,.05)", position: "relative" }}>
         {list.map((j, i) => {
           const st = STATUS[j.status] ?? STATUS["ยื่นแล้ว"];
           const paid = j.paid ?? "pending";
           return (
-            <div key={j.id} style={{ display: "flex", alignItems: "center", gap: 14, padding: "12px 0", borderTop: i ? "1px dashed #f3d1e3" : "none" }}>
-              <span style={{ flex: "0 0 34px", width: 34, height: 34, borderRadius: "50%", background: ACCENT, color: "#fff", fontSize: 15, fontWeight: 800, display: "inline-flex", alignItems: "center", justifyContent: "center" }}>{i + 1}</span>
+            <div key={j.id} style={{ display: "flex", alignItems: "center", gap: 14, padding: "12px 0", borderTop: i ? "1px dashed #d9f99d" : "none" }}>
+              <div style={{ flex: "0 0 84px", position: "relative" }}>
+                {jobPhotoUrl(j)
+                  // eslint-disable-next-line @next/next/no-img-element
+                  ? <img src={jobPhotoUrl(j)} alt="" style={{ width: 84, height: 109, objectFit: "cover", borderRadius: 10, boxShadow: "0 2px 6px rgba(0,0,0,.2)", display: "block" }} />
+                  : <div style={{ width: 84, height: 109, borderRadius: 10, background: "#f1f5f9", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 34 }}>👤</div>}
+                <span style={{ position: "absolute", top: -7, left: -7, width: 28, height: 28, borderRadius: "50%", background: "#a3e635", color: INK, fontSize: 14, fontWeight: 800, display: "inline-flex", alignItems: "center", justifyContent: "center", boxShadow: "0 1px 4px rgba(0,0,0,.25)" }}>{i + 1}</span>
+              </div>
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ display: "flex", alignItems: "baseline", gap: 10, flexWrap: "wrap" }}>
                   <span style={{ fontFamily: MONO, fontSize: 21, fontWeight: 700, color: "#111", wordBreak: "break-word" }}>{j.customer}</span>
@@ -145,7 +154,7 @@ export default function JobSummary({ jobs, month, onClose }: { jobs: Job[]; mont
     <div className="fixed inset-0 z-50 flex items-start justify-center overflow-auto bg-slate-900/40 p-3" onClick={onClose}>
       <div className="w-full max-w-[560px] rounded-2xl bg-white p-3 shadow-xl" onClick={(e) => e.stopPropagation()}>
         <div className="mb-2 flex items-center justify-between">
-          <h2 className="text-sm font-semibold text-pink-600">🖼 Summary วีซ่ายาว — ส่งเอเจนซี่</h2>
+          <h2 className="text-sm font-semibold text-lime-700">🖼 Summary วีซ่ายาว — ส่งเอเจนซี่</h2>
           <button className="rounded-lg px-2 text-slate-400" onClick={onClose}>✕</button>
         </div>
         {agents.length === 0 ? <div className="rounded-lg bg-slate-50 px-3 py-4 text-center text-sm text-slate-500">เดือนนี้ยังไม่มีงานที่ใส่ชื่อเอเย่นต์</div> : (
@@ -175,7 +184,7 @@ export default function JobSummary({ jobs, month, onClose }: { jobs: Job[]; mont
 
             {error && <div className="mt-2 rounded-lg bg-rose-50 px-3 py-1.5 text-xs text-rose-700">{error}</div>}
             <div className="mt-3 flex gap-2">
-              <button disabled={busy} className="flex-1 rounded-xl bg-pink-500 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50" onClick={() => void share()}>{busy ? "กำลังทำรูป…" : "📤 ส่งรูป"}</button>
+              <button disabled={busy} className="flex-1 rounded-xl bg-lime-400 px-3 py-2 text-sm font-semibold text-lime-950 disabled:opacity-50" onClick={() => void share()}>{busy ? "กำลังทำรูป…" : "📤 ส่งรูป"}</button>
               <button disabled={busy} className="flex-1 rounded-xl bg-sky-100 px-3 py-2 text-sm font-semibold text-sky-800 disabled:opacity-50" onClick={() => void download()}>⬇️ ดาวน์โหลด</button>
             </div>
           </>

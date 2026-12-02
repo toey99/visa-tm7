@@ -8,7 +8,8 @@
 // result date keep track of what is still pending.
 
 import { useEffect, useMemo, useState } from "react";
-import { JOB_STATUS, JOB_TYPES, type Job } from "@/lib/jobs/store";
+import { JOB_STATUS, JOB_TYPES, jobPhotoUrl, type Job } from "@/lib/jobs/store";
+import { downscaleImage } from "@/lib/today/clientTools";
 import { MAIN_AGENTS } from "@/lib/today/agents";
 import JobCollect from "@/components/JobCollect";
 import JobSummary from "@/components/JobSummary";
@@ -25,6 +26,8 @@ export default function JobsPage() {
   const [edit, setEdit] = useState<Job | null>(null);
   const [collect, setCollect] = useState<Job | null>(null);
   const [summaryOn, setSummaryOn] = useState(false);
+  const [newPhoto, setNewPhoto] = useState<Blob | null>(null);   // picked in the form, uploaded on save
+  const newPhotoUrl = useMemo(() => (newPhoto ? URL.createObjectURL(newPhoto) : ""), [newPhoto]);
   const [prevMonth, setPrevMonth] = useState("");
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
@@ -43,6 +46,14 @@ export default function JobsPage() {
     try {
       const r = await fetch("/api/jobs", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ job: edit, prevMonth }) });
       const j = await r.json(); if (!r.ok) throw new Error(j.error);
+      // the photo needs the job id, so it goes up after the first save; then the job is stamped with photoAt
+      if (newPhoto) {
+        const up = await fetch(`/api/jobs/photo?id=${j.job.id}`, { method: "POST", headers: { "Content-Type": "image/jpeg" }, body: newPhoto });
+        const uj = await up.json(); if (!up.ok) throw new Error(uj.error);
+        const r2 = await fetch("/api/jobs", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ job: { ...j.job, photoAt: uj.photoAt } }) });
+        const j2 = await r2.json(); if (!r2.ok) throw new Error(j2.error);
+        setNewPhoto(null);
+      }
       // remember the last price used per type, to prefill next time
       try { localStorage.setItem(`job-price:${edit.type}`, JSON.stringify({ sale: edit.sale, cost: edit.cost, costNote: edit.costNote })); } catch { /* ignore */ }
       setEdit(null); setPrevMonth("");
@@ -52,13 +63,14 @@ export default function JobsPage() {
   }
   async function remove(j: Job) {
     if (!confirm(`ลบงาน ${j.customer} (${j.type})?`)) return;
+    if (j.photoAt) void fetch(`/api/jobs/photo?id=${j.id}`, { method: "DELETE" }).catch(() => {});
     await fetch("/api/jobs", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ delete: { month: j.day.slice(0, 7), id: j.id } }) });
     await load();
   }
   function startNew() {
     const b = blank();
     try { const p = JSON.parse(localStorage.getItem(`job-price:${b.type}`) || "null"); if (p) Object.assign(b, p); } catch { /* ignore */ }
-    setEdit(b); setPrevMonth("");
+    setEdit(b); setPrevMonth(""); setNewPhoto(null);
   }
   function setType(t: string) {
     if (!edit) return;
@@ -77,7 +89,7 @@ export default function JobsPage() {
         <h1 className="text-xl font-bold text-indigo-700">🗂 วีซ่ายาว</h1>
         <div className="ml-auto flex items-center gap-1">
           <input type="month" className={inp} value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} />
-          <button className="whitespace-nowrap rounded-lg bg-pink-100 px-3 py-1.5 text-sm font-semibold text-pink-700" onClick={() => setSummaryOn(true)}>🖼 Summary</button>
+          <button className="whitespace-nowrap rounded-lg bg-lime-100 px-3 py-1.5 text-sm font-semibold text-lime-800" onClick={() => setSummaryOn(true)}>🖼 Summary</button>
           <button className="whitespace-nowrap rounded-lg bg-indigo-600 px-3 py-1.5 text-sm font-semibold text-white" onClick={startNew}>＋ งานใหม่</button>
         </div>
       </header>
@@ -112,6 +124,13 @@ export default function JobsPage() {
             <L label="วันนัดรับผล"><input type="date" className={inp} value={edit.dueDay ?? ""} onChange={(e) => setEdit({ ...edit, dueDay: e.target.value })} /></L>
             <L label="การเงิน"><select className={inp} value={edit.paid ?? "pending"} onChange={(e) => setEdit({ ...edit, paid: e.target.value as Job["paid"] })}><option value="pending">ยังไม่จ่าย</option><option value="paid">จ่ายแล้ว</option><option value="agent">เก็บที่เอเย่นต์</option></select></L>
             <L label="หมายเหตุ"><input className={inp} value={edit.note ?? ""} onChange={(e) => setEdit({ ...edit, note: e.target.value })} /></L>
+            <div className="col-span-2 flex items-center gap-2 text-xs text-slate-600 sm:col-span-3">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              {(newPhotoUrl || jobPhotoUrl(edit)) ? <img src={newPhotoUrl || jobPhotoUrl(edit)} alt="" className="h-[78px] w-[60px] rounded-lg object-cover shadow" /> : <div className="flex h-[78px] w-[60px] items-center justify-center rounded-lg bg-slate-100 text-xl">👤</div>}
+              <label className="block">รูปหน้าลูกค้า (selfie / รูปพื้นขาว / หน้าพาส — ใช้ใน Summary และใบเก็บเงิน)
+                <input className="mt-1 block w-full text-xs" type="file" accept="image/*" onChange={async (e) => { const f = e.target.files?.[0]; if (f) setNewPhoto(await downscaleImage(f, 640, 0.85)); }} />
+              </label>
+            </div>
           </div>
           <div className="mt-2 flex items-center gap-2 text-sm">
             <span className="text-slate-600">กำไร: <b className={edit.sale - edit.cost < 0 ? "text-rose-600" : "text-emerald-700"}>{money(edit.sale - edit.cost)}</b></span>
@@ -131,14 +150,14 @@ export default function JobsPage() {
             {sorted.map((j) => (
               <tr key={j.id} className={`border-t border-slate-100 ${j.status === "ยกเลิก" ? "opacity-50" : ""}`}>
                 <td className="py-1 whitespace-nowrap">{dm(j.day)}</td>
-                <td><div className="font-medium">{j.customer}{j.cn ? <span className="ml-1 text-slate-500">{j.cn}</span> : null}</div><div className="text-[11px] text-slate-400">{j.passportNo}{j.note ? ` · ${j.note}` : ""}</div></td>
+                <td>{jobPhotoUrl(j) ? /* eslint-disable-next-line @next/next/no-img-element */ <img src={jobPhotoUrl(j)} alt="" className="float-left mr-2 h-9 w-7 rounded object-cover" /> : null}<div className="font-medium">{j.customer}{j.cn ? <span className="ml-1 text-slate-500">{j.cn}</span> : null}</div><div className="text-[11px] text-slate-400">{j.passportNo}{j.note ? ` · ${j.note}` : ""}</div></td>
                 <td className="text-xs">{j.type}</td>
                 <td className="text-xs">{j.agent}</td>
                 <td className="text-xs">{j.status}{j.dueDay ? <span className="text-slate-400"> · นัด {dm(j.dueDay)}</span> : null}</td>
                 <td className="text-right tabular-nums">{money(j.sale)}</td>
                 <td className="text-right tabular-nums text-slate-500" title={j.costNote}>{money(j.cost)}</td>
                 <td className={`text-right font-semibold tabular-nums ${j.sale - j.cost < 0 ? "text-rose-600" : "text-emerald-700"}`}>{money(j.sale - j.cost)}</td>
-                <td className="whitespace-nowrap text-right"><button className="mr-1 rounded-md bg-amber-100 px-1.5 py-0.5 text-xs text-amber-800" title="ทำรูปค่าบริการที่ต้องชำระ" onClick={() => setCollect(j)}>💰 เก็บเงิน</button><button className="text-xs text-indigo-600" onClick={() => { setEdit(j); setPrevMonth(j.day.slice(0, 7)); }}>แก้</button> <button className="ml-1 text-xs text-rose-500" onClick={() => void remove(j)}>ลบ</button></td>
+                <td className="whitespace-nowrap text-right"><button className="mr-1 rounded-md bg-amber-100 px-1.5 py-0.5 text-xs text-amber-800" title="ทำรูปค่าบริการที่ต้องชำระ" onClick={() => setCollect(j)}>💰 เก็บเงิน</button><button className="text-xs text-indigo-600" onClick={() => { setEdit(j); setPrevMonth(j.day.slice(0, 7)); setNewPhoto(null); }}>แก้</button> <button className="ml-1 text-xs text-rose-500" onClick={() => void remove(j)}>ลบ</button></td>
               </tr>
             ))}
             {sorted.length === 0 && <tr><td colSpan={9} className="py-3 text-center text-slate-400">ยังไม่มีงานในเดือนนี้ — กด ＋ งานใหม่</td></tr>}
