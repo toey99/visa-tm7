@@ -268,7 +268,7 @@ export function closingText(book: LedgerBook, d: DayLedger): string {
   if (direct.length) {
     L.push("เงินสด✅");
     const byOff = new Map<string, number[]>();
-    for (const c of direct) { const ch = d.charges.find((x) => `direct-${x.id}` === c.id); const o = ch ? (ch.src === "run" ? "เชียงแสน" : OFFICE_NOTE[ch.office] ?? ch.office) : "หน้างาน"; byOff.set(o, [...(byOff.get(o) ?? []), c.amount]); }
+    for (const c of direct) { const ch = d.charges.find((x) => `direct-${x.id}` === c.id); const o = ch ? (ch.src === "run" ? "เชียงแสน" : OFFICE_NOTE[ch.office] ?? (ch.office || "วีซ่ายาว")) : "หน้างาน"; byOff.set(o, [...(byOff.get(o) ?? []), c.amount]); }
     for (const [o, amts] of byOff) {
       const sum = amts.reduce((s, a) => s + a, 0);
       const byAmt = new Map<number, number>();

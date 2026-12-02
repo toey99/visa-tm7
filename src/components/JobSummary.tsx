@@ -52,6 +52,8 @@ export default function JobSummary({ jobs, month, onClose }: { jobs: Job[]; mont
   const total = list.reduce((s, j) => s + (j.sale || 0), 0);
   const cash = list.filter((j) => (j.collect ?? 0) > 0);
   const cashSum = cash.reduce((s, j) => s + (j.collect ?? 0), 0);
+  const got = cash.filter((j) => j.collected);
+  const gotSum = got.reduce((s, j) => s + (j.collect ?? 0), 0);
   const unpaid = list.filter((j) => (j.paid ?? "pending") === "pending" && !(j.collect ?? 0));
   const unpaidSum = unpaid.reduce((s, j) => s + (j.sale || 0), 0);
   const [yy, mm] = month.split("-");
@@ -124,7 +126,9 @@ export default function JobSummary({ jobs, month, onClose }: { jobs: Job[]; mont
                 {/* cash to take from the customer on site — always shown, it is the instruction for the day */}
                 {(j.collect ?? 0) > 0 && (
                   <div style={{ marginTop: 5 }}>
-                    <span style={{ display: "inline-block", background: "#ffeb3b", color: "#7a1020", borderRadius: 8, padding: "5px 12px", fontSize: 16, fontWeight: 900, border: "2px solid #f59e0b" }}>💰 เก็บเงินสดหน้างาน · 现场收现金 {money(j.collect ?? 0)}</span>
+                    {j.collected
+                      ? <span style={{ display: "inline-block", background: "#dcfce7", color: "#166534", borderRadius: 8, padding: "5px 12px", fontSize: 16, fontWeight: 900, border: "2px solid #4ade80" }}>✅ เก็บเงินสดแล้ว · 已收现金 {money(j.collect ?? 0)}</span>
+                      : <span style={{ display: "inline-block", background: "#ffeb3b", color: "#7a1020", borderRadius: 8, padding: "5px 12px", fontSize: 16, fontWeight: 900, border: "2px solid #f59e0b" }}>💰 เก็บเงินสดหน้างาน · 现场收现金 {money(j.collect ?? 0)}</span>}
                   </div>
                 )}
                 {!(j.collect ?? 0) && (paid === "agent" || (showPrice && j.sale > 0)) && (
@@ -145,7 +149,8 @@ export default function JobSummary({ jobs, month, onClose }: { jobs: Job[]; mont
       <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between", marginTop: 12, position: "relative", gap: 12 }}>
         <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
           <span style={{ background: "#fff", color: ACCENT, borderRadius: 10, padding: "6px 14px", fontSize: 16, fontWeight: 800 }}>👥 {list.length} เคส · {list.length} 件</span>
-          {cashSum > 0 && <span style={{ background: "#ffeb3b", color: "#7a1020", borderRadius: 10, padding: "6px 14px", fontSize: 16, fontWeight: 800 }}>💰 ต้องเก็บหน้างาน {cash.length} คน รวม {money(cashSum)} บาท</span>}
+          {cashSum - gotSum > 0 && <span style={{ background: "#ffeb3b", color: "#7a1020", borderRadius: 10, padding: "6px 14px", fontSize: 16, fontWeight: 800 }}>💰 ต้องเก็บหน้างาน {cash.length - got.length} คน รวม {money(cashSum - gotSum)} บาท</span>}
+          {gotSum > 0 && <span style={{ background: "#dcfce7", color: "#166534", borderRadius: 10, padding: "6px 14px", fontSize: 16, fontWeight: 800 }}>✅ เก็บเงินสดแล้ว {got.length} คน · 已收 {money(gotSum)} บาท</span>}
           {showPrice && total > 0 && <span style={{ background: "#e0e7ff", color: "#3730a3", borderRadius: 10, padding: "6px 14px", fontSize: 16, fontWeight: 800 }}>รวม · 合计 {money(total)} บาท</span>}
           {showPrice && unpaidSum > 0 && <span style={{ background: "#fde68a", color: "#78350f", borderRadius: 10, padding: "6px 14px", fontSize: 16, fontWeight: 800 }}>💰 ยังไม่จ่าย {unpaid.length} เคส · 未付 {money(unpaidSum)}</span>}
         </div>
