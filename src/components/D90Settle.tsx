@@ -4,7 +4,7 @@
 // agent's book may already be locked by then, in which case those results are charged to the
 // agent on the next day — the list shows both, so the two can be reconciled.
 import { useEffect, useMemo, useState } from "react";
-import { bkkDay, dayLabelTh, type D90Board } from "@/lib/d90/types";
+import { bkkDay, dayLabelTh, finishedAt, type D90Board } from "@/lib/d90/types";
 
 const hm = (ms: number) => new Date(ms + 7 * 3600_000).toISOString().slice(11, 16);
 const nextDay = (d: string) => { const t = new Date(`${d}T00:00:00Z`); t.setUTCDate(t.getUTCDate() + 1); return t.toISOString().slice(0, 10); };
@@ -37,10 +37,10 @@ export default function D90Settle({ board, copyText }: { board: D90Board; copyTe
     return null;
   }, [closedAt, cut, day]);
 
-  const all = useMemo(() => board.cases.filter((c) => c.slip && bkkDay(c.slip.ts) === day).sort((a, b) => a.slip!.ts - b.slip!.ts), [board, day]);
+  const all = useMemo(() => board.cases.filter((c) => { const t = finishedAt(c); return !!t && bkkDay(t) === day; }).sort((a, b) => finishedAt(a) - finishedAt(b)), [board, day]);
   const isAfter = (ts: number) => cutMs !== null && ts > cutMs;
-  const rows = all.filter((c) => scope === "all" || (scope === "after" ? isAfter(c.slip!.ts) : !isAfter(c.slip!.ts)));
-  const nAfter = all.filter((c) => isAfter(c.slip!.ts)).length;
+  const rows = all.filter((c) => scope === "all" || (scope === "after" ? isAfter(finishedAt(c)) : !isAfter(finishedAt(c))));
+  const nAfter = all.filter((c) => isAfter(finishedAt(c))).length;
   const orphans = board.orphanSlips.filter((s) => bkkDay(s.ts) === day).length;
   const scopeLabel = scope === "all" ? "ทั้งวัน" : scope === "after" ? `หลังตัดยอด ${cutMs ? hm(cutMs) : ""}` : `ก่อนตัดยอด ${cutMs ? hm(cutMs) : ""}`;
 
@@ -48,13 +48,13 @@ export default function D90Settle({ board, copyText }: { board: D90Board; copyTe
     `💵 เคลียร์ยอด 90 วัน · ${dayLabelTh(day)} · ${scopeLabel}`,
     `${rows.length} คน × ${money(cost)} = ${money(rows.length * cost)} บาท`,
     "",
-    ...rows.map((c, i) => `${i + 1}. ${[c.passport.name || "(อ่านชื่อไม่ออก)", c.passport.cn, c.passport.passportNo].filter(Boolean).join(" ")} · ${hm(c.slip!.ts)}`),
+    ...rows.map((c, i) => `${i + 1}. ${[c.passport.name || "(อ่านชื่อไม่ออก)", c.passport.cn, c.passport.passportNo].filter(Boolean).join(" ")} · ${hm(finishedAt(c))}`),
   ].join("\n");
 
   function csv() {
     const esc = (v: string | number) => `"${String(v ?? "").replace(/"/g, '""')}"`;
     const lines = [["ลำดับ", "เวลาที่ใบผลเข้า", "ชื่อ", "ชื่อจีน", "เลขพาสปอร์ต", "รายงานตัวครั้งถัดไป", "ลงบัญชีอาเต่าวันที่", "ต้นทุนเจ้าหน้าที่"],
-      ...rows.map((c, i) => [i + 1, hm(c.slip!.ts), c.passport.name, c.passport.cn ?? "", c.passport.passportNo, c.slip!.nextDue, dm(isAfter(c.slip!.ts) ? nextDay(day) : day), cost]),
+      ...rows.map((c, i) => [i + 1, hm(finishedAt(c)), c.passport.name, c.passport.cn ?? "", c.passport.passportNo, (c.slip?.nextDue ?? ""), dm(isAfter(finishedAt(c)) ? nextDay(day) : day), cost]),
       ["", "", `รวม ${rows.length} คน`, "", "", "", "", rows.length * cost]];
     const blob = new Blob(["﻿" + lines.map((l) => l.map(esc).join(",")).join("\r\n")], { type: "text/csv;charset=utf-8" });
     const a = document.createElement("a");
@@ -102,14 +102,14 @@ export default function D90Settle({ board, copyText }: { board: D90Board; copyTe
             <thead><tr className="text-left text-xs text-slate-400"><th className="w-8">#</th><th>เวลา</th><th>ชื่อ</th><th>Passport</th><th>ครั้งถัดไป</th><th>ลงบัญชีอาเต่า</th></tr></thead>
             <tbody>
               {rows.map((c, i) => {
-                const late = isAfter(c.slip!.ts);
+                const late = isAfter(finishedAt(c));
                 return (
                   <tr key={c.passport.id} className="border-t border-slate-100">
                     <td className="py-1 text-slate-400">{i + 1}</td>
-                    <td className="tabular-nums text-slate-600">{hm(c.slip!.ts)}</td>
+                    <td className="tabular-nums text-slate-600">{hm(finishedAt(c))}</td>
                     <td className="font-semibold text-slate-800">{c.passport.name || "⚠️ อ่านชื่อไม่ออก"} <span className="font-normal text-slate-500">{c.passport.cn}</span></td>
                     <td className="font-mono text-xs">{c.passport.passportNo}</td>
-                    <td className="text-xs text-slate-600">{c.slip!.nextDue}</td>
+                    <td className="text-xs text-slate-600">{c.slip ? c.slip.nextDue : <span className="rounded bg-slate-100 px-1 text-slate-500">☑️ ปิดงานเอง</span>}</td>
                     <td><span className={`rounded-full px-2 py-0.5 text-xs font-bold ${late ? "bg-amber-100 text-amber-800" : "bg-emerald-100 text-emerald-800"}`}>{dm(late ? nextDay(day) : day)}{late ? " (หลังตัดยอด)" : ""}</span></td>
                   </tr>
                 );

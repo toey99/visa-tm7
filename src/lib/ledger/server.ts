@@ -11,7 +11,7 @@
 import { blobGetJson, blobPut, mapLimit } from "@/lib/blob";
 import { boardFolder, loadManifest, readRecords, type PersonRec } from "@/lib/day-server";
 import { peekItemsShared } from "@/lib/d90/store";
-import { bkkDay, buildCases } from "@/lib/d90/types";
+import { bkkDay, buildCases, finishedAt } from "@/lib/d90/types";
 import { OFFICE_IDS, type OfficeId } from "@/lib/offices";
 import { listSlips } from "@/lib/slips/store";
 import { jobsInRange } from "@/lib/jobs/store";
@@ -175,13 +175,14 @@ export async function computeDay(book: LedgerBook, day: string, prices: Prices):
         return closedCache.get(d)!;
       };
       for (const c of board.cases) {
-        if (!c.slip) continue;
-        const slipDay = bkkDay(c.slip.ts);
+        const fin = finishedAt(c);   // slip arrival, or the moment it was closed by hand
+        if (!fin) continue;
+        const slipDay = bkkDay(fin);
         if (slipDay > day || slipDay < addDays(day, -7)) continue;
         let bill = slipDay;
         for (let i = 0; i < 7 && bill < day; i++) {            // roll past every day that was already locked when the slip arrived
           const at = await closedMs(bill);
-          if (at && at < c.slip.ts) bill = addDays(bill, 1); else break;
+          if (at && at < fin) bill = addDays(bill, 1); else break;
         }
         if (bill !== day) continue;
         const late = slipDay !== day;

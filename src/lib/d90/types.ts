@@ -25,6 +25,7 @@ export type D90Item = {
   linkTo?: string;     // slips only: passport item id chosen by hand
   old?: boolean;       // slips only: set by hand — true = previous slip sent in with the job, false = the new result
   done?: boolean;      // passports only: closed by hand without a slip
+  doneAt?: number;     // when it was closed by hand (ms) — the day it is billed and settled with the officer
   note?: string;
 };
 
@@ -201,6 +202,12 @@ export function caseForSlip(items: D90Item[], slipId: string): D90Case | undefin
 }
 
 export const isOpen = (c: D90Case) => !c.slip && !c.passport.done;
+/**
+ * When a case counts as FINISHED (ms): the result slip's arrival, or — when the officer's slip
+ * could not be read and the case was closed by hand — the moment it was closed. 0 = not finished
+ * (also: closed by hand before closing was time-stamped, so old ones are never billed late).
+ */
+export const finishedAt = (c: D90Case): number => c.slip?.ts ?? (c.passport.done ? c.passport.doneAt ?? 0 : 0);
 
 // ---- dates (always Bangkok) ------------------------------------------------
 const BKK = 7 * 3600 * 1000;
