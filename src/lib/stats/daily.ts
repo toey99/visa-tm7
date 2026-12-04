@@ -10,7 +10,7 @@
 import { blobGetJsonMany, blobGetJson, blobPut, mapLimit } from "@/lib/blob";
 import { boardFolder, loadManifest, readManifest, readRecords, type PersonRec } from "@/lib/day-server";
 import { peekItemsShared } from "@/lib/d90/store";
-import { bkkDay, buildCases } from "@/lib/d90/types";
+import { bkkDay, buildCases, finishedAt } from "@/lib/d90/types";
 import { OFFICE_IDS, type OfficeId } from "@/lib/offices";
 import { overstayInfo, type PersonFields } from "@/lib/today/types";
 import { DEFAULT_PRICING, extSale, runSale, withDefaults, type Pricing } from "./pricing";
@@ -85,7 +85,7 @@ export async function buildDayStats(day: string): Promise<DayStats> {
     ...OFFICE_IDS.map((o) => boardRows("run", day, o)),
   ]);
   let d90 = 0;
-  try { d90 = buildCases(await peekItemsShared()).cases.filter((c) => c.slip && bkkDay(c.slip.ts) === day).length; } catch { /* inbox unavailable */ }
+  try { d90 = buildCases(await peekItemsShared()).cases.filter((c) => { const t = finishedAt(c); return !!t && bkkDay(t) === day; }).length; } catch { /* inbox unavailable */ }
   return { day, rows: parts.flat(), d90, builtAt: new Date().toISOString(), final: day < bkkToday() };
 }
 
