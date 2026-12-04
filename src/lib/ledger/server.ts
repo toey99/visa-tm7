@@ -129,10 +129,13 @@ export async function computeDay(book: LedgerBook, day: string, prices: Prices):
       const items = [{ label: office === "VFS_PATTAYA" ? "VFS พัทยา" : office === "VFS_BANGKOK" ? "VFS" : `ต่อ 30 วัน ${office === "BANGKOK" ? "IT" : office === "TR_BANGKOK" ? "TR ตึก B" : office === "NONTHABURI" ? "นนท์" : "ระยอง"}`, amount: base }];
       // 📕 ย้ายเล่ม: on top of the extension — or on its own, when the person only moves the stamps
       if (f.transfer) { const tf = { label: "📕 ย้ายเล่ม", amount: prices.transfer }; if (f.transferOnly) items.splice(0, 1, tf); else items.push(tf); }
-      if (f.vip && prices.chargeVip) items.push({ label: "VIP", amount: prices.vip });
+      // VIP paid by the customer straight to us: not on the agent's bill, and that 500 inside any
+      // counter cash is ours, not a payment on the agent's account
+      const vipSelf = !!f.vip && str(f.vipPay) === "customer";
+      if (f.vip && prices.chargeVip && !vipSelf) items.push({ label: "VIP", amount: prices.vip });
       items.push(...overstayItems(f, day, prices, true));
       const flags = [f.transfer ? "📕" : "", f.vip ? "👑" : "", f.overstay ? "🐢" : ""].filter(Boolean).join("");
-      charges.push({ id: p.id, src: "ext", office, name: personName(f), cn: str(f.chineseName) || undefined, lf: nameLF(f) || undefined, passport: str(f.passportNo), items, amount: items.reduce((s, i) => s + i.amount, 0), paidDirect: paidDirect(f), ...extraPart(f), flags });
+      charges.push({ id: p.id, src: "ext", office, name: personName(f), cn: str(f.chineseName) || undefined, lf: nameLF(f) || undefined, passport: str(f.passportNo), items, amount: items.reduce((s, i) => s + i.amount, 0), paidDirect: Math.max(0, paidDirect(f) - (vipSelf ? prices.vip : 0)), ...extraPart(f), flags: flags + (vipSelf ? " (VIP ลูกค้าจ่ายเอง)" : "") });
     }
   }));
 

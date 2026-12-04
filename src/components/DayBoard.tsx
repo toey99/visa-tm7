@@ -1297,7 +1297,7 @@ export default function DayBoard({ mode }: { mode: BoardMode }) {
                   <div className="truncate font-mono text-lg font-bold leading-tight text-slate-900">{[f.lastName, f.firstName].filter(Boolean).join(" ") || "—"}</div>
                   <div className="text-xl leading-tight text-slate-900">{f.chineseName || "\u00a0"}</div>
                   <div className="mt-1 flex flex-wrap items-center gap-1 text-xs">
-                    {f.vip && <span className="rounded bg-yellow-300 px-2 py-0.5 font-extrabold text-yellow-900">👑 VIP +500</span>}
+                    {f.vip && <span className="rounded bg-yellow-300 px-2 py-0.5 font-extrabold text-yellow-900">👑 VIP +500{f.vipPay === "customer" ? " · ลูกค้าจ่ายเอง" : ""}</span>}
                     {f.transfer && <span className="rounded bg-sky-200 px-2 py-0.5 font-extrabold text-sky-900">📕 ย้ายเล่ม</span>}
                     {grp && <span className="rounded bg-pink-500 px-2 py-0.5 font-extrabold text-white">กลุ่ม {grp.letter}</span>}
                     {f.agent && <span className="rounded bg-indigo-50 px-2 py-0.5 font-semibold text-indigo-900">🏢 {f.agent}</span>}
@@ -1313,6 +1313,7 @@ export default function DayBoard({ mode }: { mode: BoardMode }) {
                   <div className="mt-2 flex flex-wrap gap-1">
                     <button type="button" onClick={() => toggleArrived(p)} className={p.arrived ? "rounded-lg bg-emerald-600 px-3 py-1.5 text-sm font-semibold text-white" : btnCls}>{p.arrived ? "✅ มาแล้ว" : "☐ มาแล้ว?"}</button>
                     <button type="button" onClick={() => patchPerson(p.id, (x) => ({ ...x, fields: { ...x.fields, vip: !x.fields.vip } }))} className={p.fields.vip ? "rounded-lg bg-yellow-400 px-3 py-1.5 text-sm font-extrabold text-yellow-950" : btnCls} title="VIP จ่ายเพิ่ม 500">👑{p.fields.vip ? " VIP" : ""}</button>
+                    {p.fields.vip && <button type="button" onClick={() => patchPerson(p.id, (x) => ({ ...x, fields: { ...x.fields, vipPay: x.fields.vipPay === "customer" ? "agent" : "customer" } }))} className={p.fields.vipPay === "customer" ? "rounded-lg bg-emerald-200 px-2 py-1.5 text-xs font-bold text-emerald-900" : "rounded-lg bg-yellow-100 px-2 py-1.5 text-xs font-bold text-yellow-900"} title="ค่า VIP 500 เก็บจากใคร — กดเพื่อสลับ">{p.fields.vipPay === "customer" ? "VIP: ลูกค้าจ่ายเอง" : "VIP: บิลเอเย่นต์"}</button>}
                     <button type="button" onClick={() => toggleCancelled(p)} className={p.cancelled ? "rounded-lg bg-red-600 px-3 py-1.5 text-sm font-semibold text-white" : btnCls}>{p.cancelled ? "🚫 ไม่มา" : "ไม่มา"}</button>
                   </div>
                   {f.pay === "collect" && amount > 0 && (
@@ -1931,6 +1932,12 @@ function PersonCard({
             {OFFICE_IDS.filter((id) => id !== meta.office).map((id) => <option key={id} value={id}>{OFFICES[id].label}</option>)}
           </select>
           <button onClick={() => set("vip", !f.vip)} className={f.vip ? "rounded-lg bg-yellow-400 px-3 py-1.5 text-sm font-extrabold text-yellow-950" : btnCls} title="ช่องทาง VIP ที่หน้างาน — ลูกค้าจ่ายเพิ่ม 500">👑 VIP</button>
+          {f.vip && (
+            <span className="inline-flex overflow-hidden rounded-lg border border-yellow-300 text-xs font-semibold" title="ค่า VIP 500 เก็บจากใคร — เลือก 'ลูกค้าจ่ายเอง' แล้วจะไม่ลงบิลเอเย่นต์">
+              <button type="button" onClick={() => set("vipPay", "agent")} className={f.vipPay === "customer" ? "bg-white px-2 py-1.5 text-slate-500" : "bg-yellow-300 px-2 py-1.5 text-yellow-950"}>VIP ลงบิลเอเย่นต์</button>
+              <button type="button" onClick={() => set("vipPay", "customer")} className={f.vipPay === "customer" ? "bg-emerald-300 px-2 py-1.5 text-emerald-950" : "bg-white px-2 py-1.5 text-slate-500"}>VIP ลูกค้าจ่ายเอง</button>
+            </span>
+          )}
           {!isRun && <button onClick={() => set("transfer", f.transfer ? "" : "lost")} className={f.transfer ? "rounded-lg bg-sky-500 px-3 py-1.5 text-sm font-extrabold text-white" : btnCls} title="ย้ายตราประทับจากพาสปอร์ตเล่มเก่ามาเล่มใหม่ (เล่มหาย หรือเล่มเดิมถูกยกเลิก)">📕 ย้ายเล่ม</button>}
           <button onClick={onToggleCancelled} className={btnCls} title="ลูกค้าไม่มา: คงไว้เป็นประวัติ แต่ไม่นับยอด ไม่ออกฟอร์ม">{p.cancelled ? "↩ กลับมา" : "🚫 ไม่มา"}</button>
           <button onClick={() => { if (window.confirm("ลบคนนี้?")) onRemove(); }} className={btnDangerCls}>ลบ</button>
