@@ -20,7 +20,7 @@ const dayZh = (d: string) => `${Number(d.slice(5, 7))}月${Number(d.slice(8, 10)
 const dm = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}`;
 const chip = (on: boolean) => `rounded-full px-3 py-1 text-xs font-semibold ${on ? "bg-cyan-500 text-white" : "border border-slate-300 bg-white text-slate-700"}`;
 // soft tint per car so the same car reads as one block across the sheet
-const TINT = ["#e0f2fe", "#dcfce7", "#ede9fe", "#ffe4e6", "#fef9c3", "#cffafe", "#ffedd5", "#fae8ff"];
+const TINT = ["#e0f2fe", "#dcfce7", "#ede9fe", "#ffe4e6", "#fef9c3", "#cffafe", "#ffedd5", "#fae8ff", "#fecdd3"];
 
 type Line = { flight: string; land: string; returnBy: string; name: string; cn: string; agent: string; run30: boolean; n: number };
 type CarBlock = { key: string; label: string; seats: number; used: number; tint: string; lines: Line[] };
