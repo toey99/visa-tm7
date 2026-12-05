@@ -6,7 +6,7 @@
 // no money, no passport numbers — only day, flight, times, car and (optionally) names.
 import { mapLimit } from "@/lib/blob";
 import { boardFolder, loadManifest, readManifest, readRecords } from "@/lib/day-server";
-import { OFFICE_IDS, type OfficeId } from "@/lib/offices";
+import type { OfficeId } from "@/lib/offices";
 
 export type AheadRow = {
   day: string;        // YYYY-MM-DD
@@ -29,7 +29,8 @@ const addDays = (day: string, n: number) => new Date(Date.UTC(+day.slice(0, 4), 
 export async function runAhead(n = 30): Promise<{ today: string; rows: AheadRow[] }> {
   const today = bkkToday();
   const combos: { day: string; office: OfficeId }[] = [];
-  for (let i = 0; i <= Math.min(60, Math.max(1, n)); i++) for (const office of OFFICE_IDS) combos.push({ day: addDays(today, i), office });
+  // visa runs go through Chiang Saen only — a person keyed on the run page under another office is a mis-key, not a rider
+  for (let i = 0; i <= Math.min(60, Math.max(1, n)); i++) combos.push({ day: addDays(today, i), office: "CHIANG_SAEN" });
   // most of these boards do not exist: look for the manifest only, then read the few that do
   const hit = await mapLimit(combos, 12, async (c) => {
     try { const m = await readManifest(boardFolder("run", toKey(c.day), c.office)); return m && Object.keys(m.entries).length ? c : null; } catch { return null; }
