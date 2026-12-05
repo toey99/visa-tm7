@@ -868,6 +868,23 @@ export default function DayBoard({ mode }: { mode: BoardMode }) {
     }
     return out;
   }
+  // one card of one car — phones drop all but the first file when several downloads fire at once
+  async function oneCarCard(key: string, which: "customer" | "driver", how: "share" | "download") {
+    const ride = rides.find((r) => r.key === key);
+    const el = (which === "driver" ? driverRefs : carRefs).current[key];
+    if (!ride || !el) return;
+    setError(""); setWorking(true); setStatus(which === "driver" ? "กำลังทำการ์ดคนขับ…" : "กำลังทำการ์ดลูกค้า…");
+    try {
+      const blob = await captureNode(el);
+      if (!blob) throw new Error("ทำรูปไม่สำเร็จ ลองอีกครั้ง");
+      const name = `${meta.date.replace(/\//g, "")}_car-${ride.car.id}-${ride.car.plate.replace(/\s+/g, "")}${ride.trip ? "-รอบ2" : ""}-${which === "driver" ? "คนขับ" : "ลูกค้า"}.png`;
+      const file = new File([blob], name, { type: "image/png" });
+      if (how === "share" && navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file] }).catch(() => {});
+      else downloadBlob(blob, name);
+      setStatus(`การ์ด${which === "driver" ? "คนขับ" : "ลูกค้า"} ${ride.car.plate}${ride.trip ? " รอบ 2" : ""}`);
+    } catch (e) { setError(e instanceof Error ? e.message : String(e)); setStatus(""); }
+    finally { setWorking(false); }
+  }
   async function downloadCarCards(which: "customer" | "driver") {
     setError("");
     if (!carsInUse.length) { setError("ยังไม่ได้จัดใครลงรถเลย — เลือกคันในการ์ดแต่ละคนก่อน"); return; }
@@ -1705,6 +1722,14 @@ export default function DayBoard({ mode }: { mode: BoardMode }) {
             {rides.map(({ car: c, trip, key, riders }) => {
               return (
                 <div key={key}>
+                  {/* per-car buttons: one picture at a time (works on a phone) */}
+                  <div className="mb-1.5 flex flex-wrap items-center gap-1.5 text-xs">
+                    <span className="font-semibold text-slate-700">🚗{c.id} {c.plate}{trip ? " · รอบ 2" : ""}</span>
+                    <button type="button" disabled={working} onClick={() => void oneCarCard(key, "customer", "share")} className="rounded-lg bg-orange-500 px-2.5 py-1.5 font-semibold text-white disabled:opacity-50">📤 การ์ดลูกค้า</button>
+                    <button type="button" disabled={working} onClick={() => void oneCarCard(key, "driver", "share")} className="rounded-lg bg-sky-500 px-2.5 py-1.5 font-semibold text-white disabled:opacity-50">📤 การ์ดคนขับ</button>
+                    <button type="button" disabled={working} onClick={() => void oneCarCard(key, "customer", "download")} className="rounded-lg border border-orange-300 bg-white px-2 py-1.5 text-orange-700 disabled:opacity-50" title="ดาวน์โหลดการ์ดลูกค้าคันนี้">⬇️ ลูกค้า</button>
+                    <button type="button" disabled={working} onClick={() => void oneCarCard(key, "driver", "download")} className="rounded-lg border border-sky-300 bg-white px-2 py-1.5 text-sky-700 disabled:opacity-50" title="ดาวน์โหลดการ์ดคนขับคันนี้">⬇️ คนขับ</button>
+                  </div>
                   {trip && <p className="mb-1 text-xs font-semibold text-fuchsia-700">🔁 {c.name} {c.plate} · รอบ 2</p>}
                   {riders.length > c.seats && <p className="mb-1 text-xs font-semibold text-red-600">⚠ {c.name}{trip ? " รอบ 2" : ""} นั่งได้ {c.seats} คน แต่จัดไว้ {riders.length} คน</p>}
                   {carView === "customer" && (
