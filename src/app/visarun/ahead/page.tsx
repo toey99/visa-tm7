@@ -87,6 +87,7 @@ export default function RunAheadPage() {
     setBusy(true); setMsg("");
     try {
       const b = await captureNode(ref.current);
+      if (!b) throw new Error("ทำรูปไม่สำเร็จ ลองอีกครั้ง");
       const file = new File([b], `${fileBase}.png`, { type: "image/png" });
       if (share && navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file] }).catch(() => {});
       else downloadBlob(b, `${fileBase}.png`);
