@@ -7,7 +7,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { AheadRow } from "@/lib/visarun/ahead";
 import { CARS, carById } from "@/lib/visarun/cars";
-import { captureNode, downloadBlob } from "@/lib/today/clientTools";
+import { captureNode, chatJpeg, downloadBlob } from "@/lib/today/clientTools";
 
 const FONT = "system-ui, 'Noto Sans Thai', 'Noto Sans SC', 'Segoe UI Emoji', 'Apple Color Emoji', sans-serif";
 const MONO = "'Courier New', ui-monospace, monospace";
@@ -86,11 +86,12 @@ export default function RunAheadPage() {
     if (!ref.current || !total) return;
     setBusy(true); setMsg("");
     try {
-      const b = await captureNode(ref.current);
-      if (!b) throw new Error("ทำรูปไม่สำเร็จ ลองอีกครั้ง");
-      const file = new File([b], `${fileBase}.png`, { type: "image/png" });
+      const png = await captureNode(ref.current);
+      if (!png) throw new Error("ทำรูปไม่สำเร็จ ลองอีกครั้ง");
+      const b = await chatJpeg(png).catch(() => png);   // JPEG: small enough for chat apps
+      const file = new File([b], `${fileBase}.jpg`, { type: b.type || "image/jpeg" });
       if (share && navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file] }).catch(() => {});
-      else downloadBlob(b, `${fileBase}.png`);
+      else downloadBlob(b, `${fileBase}.jpg`);
     } catch (e) { setMsg(e instanceof Error ? e.message : String(e)); }
     finally { setBusy(false); }
   }
@@ -192,7 +193,7 @@ export default function RunAheadPage() {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <button disabled={busy || !total} className="rounded-xl bg-cyan-500 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50" onClick={() => void png(true)}>{busy ? "กำลังทำรูป…" : "📤 ส่งรูป"}</button>
-          <button disabled={busy || !total} className="rounded-xl bg-sky-100 px-4 py-2 text-sm font-semibold text-sky-800 disabled:opacity-50" onClick={() => void png(false)}>⬇️ รูป PNG</button>
+          <button disabled={busy || !total} className="rounded-xl bg-sky-100 px-4 py-2 text-sm font-semibold text-sky-800 disabled:opacity-50" onClick={() => void png(false)}>⬇️ รูป</button>
           <button disabled={!total} className="rounded-xl bg-emerald-100 px-4 py-2 text-sm font-semibold text-emerald-800 disabled:opacity-50" onClick={csv}>⬇️ Excel (.csv)</button>
           <button disabled={!total} className="rounded-xl bg-violet-100 px-4 py-2 text-sm font-semibold text-violet-800 disabled:opacity-50" onClick={() => void copy()}>📋 คัดลอกข้อความ</button>
           <span className="text-sm text-slate-500">{rows === null && !error ? "กำลังโหลด…" : `${total} คน · ${days.length} วัน`} {msg}</span>

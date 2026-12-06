@@ -12,7 +12,7 @@ import CollectCard from "@/components/CollectCard";
 import { jobPhotoUrl, type Job } from "@/lib/jobs/store";
 import type { DayMeta, Person } from "@/lib/today/types";
 import { isOfficeId } from "@/lib/offices";
-import { captureNode, downloadBlob } from "@/lib/today/clientTools";
+import { captureNode, chatJpeg, downloadBlob } from "@/lib/today/clientTools";
 
 const bkk = (plus = 0) => new Date(Date.now() + 7 * 3600 * 1000 + plus * 86400000).toISOString().slice(0, 10);
 // long-stay look: pastel lime, not used by any office board
@@ -48,15 +48,15 @@ export default function JobCollect({ job, onClose }: { job: Job; onClose: () => 
     if (!amount) { setError("ยังไม่ใส่ยอดเงิน"); return null; }
     if (!ref.current) return null;
     setBusy(true); setError("");
-    try { return await captureNode(ref.current); }
+    try { const png = await captureNode(ref.current); return png ? await chatJpeg(png).catch(() => png) : null; }   // JPEG: small enough for chat apps
     catch (e) { setError(e instanceof Error ? e.message : String(e)); return null; }
     finally { setBusy(false); }
   }
-  const fileName = `เก็บ-${amount}-${job.customer.replace(/[\\/:*?"<>|]/g, " ").trim()}.png`;
+  const fileName = `เก็บ-${amount}-${job.customer.replace(/[\\/:*?"<>|]/g, " ").trim()}.jpg`;
   async function download() { const b = await make(); if (b) downloadBlob(b, fileName); }
   async function share() {
     const b = await make(); if (!b) return;
-    const file = new File([b], fileName, { type: "image/png" });
+    const file = new File([b], fileName, { type: b.type || "image/jpeg" });
     try {
       if (navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file] });
       else downloadBlob(b, fileName);

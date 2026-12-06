@@ -10,7 +10,7 @@
 
 import { useMemo, useRef, useState } from "react";
 import { jobPhotoUrl, type Job } from "@/lib/jobs/store";
-import { captureNode, downloadBlob } from "@/lib/today/clientTools";
+import { captureNode, chatJpeg, downloadBlob } from "@/lib/today/clientTools";
 
 const FONT = "system-ui, 'Noto Sans Thai', 'Noto Sans SC', 'Segoe UI Emoji', 'Apple Color Emoji', sans-serif";
 const MONO = "'Courier New', ui-monospace, monospace";
@@ -65,15 +65,15 @@ export default function JobSummary({ jobs, month, onClose }: { jobs: Job[]; mont
     if (!list.length) { setError("ไม่มีงานตามที่เลือก"); return null; }
     if (!ref.current) return null;
     setBusy(true); setError("");
-    try { return await captureNode(ref.current); }
+    try { const png = await captureNode(ref.current); return png ? await chatJpeg(png).catch(() => png) : null; }   // JPEG: small enough for chat apps
     catch (e) { setError(e instanceof Error ? e.message : String(e)); return null; }
     finally { setBusy(false); }
   }
-  const fileName = `summary_longstay_${agent}_${scope === "day" ? day : month}${scope === "pending" ? "_pending" : ""}.png`;
+  const fileName = `summary_longstay_${agent}_${scope === "day" ? day : month}${scope === "pending" ? "_pending" : ""}.jpg`;
   async function download() { const b = await make(); if (b) downloadBlob(b, fileName); }
   async function share() {
     const b = await make(); if (!b) return;
-    const file = new File([b], fileName, { type: "image/png" });
+    const file = new File([b], fileName, { type: b.type || "image/jpeg" });
     try {
       if (navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file] });
       else downloadBlob(b, fileName);

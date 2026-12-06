@@ -43,7 +43,7 @@ import { OFFICES, OFFICE_IDS, OFFICE_VISA_TYPE, isOfficeId, needsEvisa, type Off
 import {
   billUrl, buildAgentExcel, buildCollectImage, buildDayZip, buildTm30Excel, captureNode, downloadBlob, type RunSheetRow, downscaleImage, mergePdfs, plusDaysDdmmyyyy,
   jpegPreview,
-} from "@/lib/today/clientTools";
+ chatJpeg } from "@/lib/today/clientTools";
 import {
   DEFAULT_CROP, buildPhotoSheetPdf, cropPassportPhoto, drawCrop, findHeadByBackground, loadImage, renderPhoto,
   type Crop, type HeadBox,
@@ -877,10 +877,11 @@ export default function DayBoard({ mode }: { mode: BoardMode }) {
     try {
       const blob = await captureNode(el);
       if (!blob) throw new Error("ทำรูปไม่สำเร็จ ลองอีกครั้ง");
-      const name = `${meta.date.replace(/\//g, "")}_car-${ride.car.id}-${ride.car.plate.replace(/\s+/g, "")}${ride.trip ? "-รอบ2" : ""}-${which === "driver" ? "คนขับ" : "ลูกค้า"}.png`;
-      const file = new File([blob], name, { type: "image/png" });
+      const name = `${meta.date.replace(/\//g, "")}_car-${ride.car.id}-${ride.car.plate.replace(/\s+/g, "")}${ride.trip ? "-รอบ2" : ""}-${which === "driver" ? "คนขับ" : "ลูกค้า"}.jpg`;
+      const jpg = await chatJpeg(blob).catch(() => blob);   // small enough for chat apps to treat as a photo
+      const file = new File([jpg], jpg === blob ? name.replace(/\.jpg$/, ".png") : name, { type: jpg.type || "image/jpeg" });
       if (how === "share" && navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file] }).catch(() => {});
-      else downloadBlob(blob, name);
+      else downloadBlob(jpg, file.name);
       setStatus(`การ์ด${which === "driver" ? "คนขับ" : "ลูกค้า"} ${ride.car.plate}${ride.trip ? " รอบ 2" : ""}`);
     } catch (e) { setError(e instanceof Error ? e.message : String(e)); setStatus(""); }
     finally { setWorking(false); }
@@ -891,7 +892,11 @@ export default function DayBoard({ mode }: { mode: BoardMode }) {
     setWorking(true); setStatus(which === "driver" ? "กำลังทำการ์ดคนขับ…" : "กำลังทำการ์ดลูกค้า…");
     try {
       const cards = await makeCarCards([which]);
-      for (const c of cards) { downloadBlob(c.blob, `${meta.date.replace(/\//g, "")}_${c.name}`); await new Promise((r) => setTimeout(r, 300)); }
+      for (const c of cards) {
+        const jpg = await chatJpeg(c.blob).catch(() => null);
+        downloadBlob(jpg ?? c.blob, `${meta.date.replace(/\//g, "")}_${jpg ? c.name.replace(/\.png$/, ".jpg") : c.name}`);
+        await new Promise((r) => setTimeout(r, 300));
+      }
       setStatus(`การ์ดรถ ${cards.length} คัน`);
     } catch (e) { setError(e instanceof Error ? e.message : String(e)); setStatus(""); }
     finally { setWorking(false); }
