@@ -32,6 +32,20 @@ const addDays = (d: string, n: number) => new Date(Date.UTC(+d.slice(0, 4), +d.s
 const dm = (d: string) => `${Number(d.slice(8, 10))}/${Number(d.slice(5, 7))}`;
 
 type Range = { label: string; from: string; to: string };
+// the period a range is compared with: this month → the same days of last month,
+// last month → the month before, anything else → the same number of days just before it
+function prevRange(r: Range): { from: string; to: string; label: string } {
+  const n = Math.round((Date.parse(r.to) - Date.parse(r.from)) / 86400000) + 1;
+  const monthStart = (d: string, back: number) => new Date(Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1 - back, 1)).toISOString().slice(0, 10);
+  if (r.label === "เดือนนี้") {
+    const from = monthStart(r.from, 1), lastOfPrev = addDays(r.from, -1), to = addDays(from, n - 1);
+    return { from, to: to > lastOfPrev ? lastOfPrev : to, label: "ช่วงเดียวกันของเดือนก่อน" };
+  }
+  if (r.label === "เดือนก่อน") return { from: monthStart(r.from, 1), to: addDays(r.from, -1), label: "เดือนก่อนหน้านั้น" };
+  return { from: addDays(r.from, -n), to: addDays(r.from, -1), label: n === 1 ? "เมื่อวาน" : `${n} วันก่อนหน้า` };
+}
+const sum = (days: DaySummary[], k: "people" | "sale" | "cost" | "profit") => days.reduce((a, d) => a + (d[k] ?? 0), 0);
+const pct = (now: number, was: number) => (was > 0 ? Math.round(((now - was) / was) * 100) : null);
 function ranges(): Range[] {
   const t = bkkToday();
   const y = +t.slice(0, 4), m = +t.slice(5, 7);
@@ -55,6 +69,8 @@ export default function DashboardPage() {
   const [error, setError] = useState("");
   const [showCfg, setShowCfg] = useState(false);
   const [hover, setHover] = useState<string | null>(null);
+  const [prev, setPrev] = useState<DaySummary[] | null>(null);   // the comparison period (null = not loaded / failed)
+  const pr = useMemo(() => prevRange(range), [range]);
 
   async function load(r = range) {
     setBusy("กำลังโหลด…"); setError("");
@@ -63,6 +79,10 @@ export default function DashboardPage() {
       const j = (await res.json()) as Resp;
       if (!res.ok) throw new Error(j.error || `HTTP ${res.status}`);
       setData(j);
+      // comparison period: a failure here only hides the comparisons
+      setPrev(null);
+      const p = prevRange(r);
+      fetch(`/api/stats?from=${p.from}&to=${p.to}`, { cache: "no-store" }).then((x) => (x.ok ? x.json() : null)).then((x: Resp | null) => setPrev(x?.days ?? null)).catch(() => setPrev(null));
     } catch (e) { setError(e instanceof Error ? e.message : String(e)); }
     finally { setBusy(""); }
   }
@@ -80,6 +100,33 @@ export default function DashboardPage() {
     return [...m.entries()].sort((a, b) => b[1].sale - a[1].sale);
   }, [days]);
   const hovered = hover ? days.find((d) => d.day === hover) : null;
+  const was = prev && prev.length ? { people: sum(prev, "people"), sale: sum(prev, "sale"), profit: sum(prev, "profit") } : null;
+  const delta = (k: "people" | "sale" | "profit") => (was ? { pct: pct(tot[k], was[k]), was: was[k], label: pr.label } : undefined);
+
+  // 2–5 plain sentences on what the numbers say, most useful first
+  const insights = useMemo(() => {
+    const out: { icon: string; text: string; tone: "good" | "bad" | "info" }[] = [];
+    if (!days.length || !tot.people) return out;
+    if (was) {
+      const p = pct(tot.profit, was.profit);
+      if (p !== null && p !== 0) out.push({ icon: p > 0 ? "📈" : "📉", tone: p > 0 ? "good" : "bad", text: `กำไร ${money(tot.profit)} ${p > 0 ? "สูงกว่า" : "ต่ำกว่า"}${pr.label} ${Math.abs(p)}% (ตอนนั้น ${money(was.profit)})` });
+    }
+    const byProfit = agents.map(([a, v]) => ({ a, profit: v.sale - v.cost, people: v.people })).sort((x, y) => y.profit - x.profit);
+    if (byProfit.length > 1 && byProfit[0].profit > 0 && tot.profit > 0) out.push({ icon: "🏆", tone: "info", text: `กำไรมากสุดมาจาก ${byProfit[0].a}: ${money(byProfit[0].profit)} (${Math.round((byProfit[0].profit / tot.profit) * 100)}% ของกำไรทั้งหมด) จาก ${byProfit[0].people} คน` });
+    const losing = byProfit.filter((x) => x.profit < 0);
+    if (losing.length) out.push({ icon: "⚠️", tone: "bad", text: `เอเย่นต์ที่ขาดทุนในช่วงนี้: ${losing.map((x) => `${x.a} ${money(x.profit)}`).join(" · ")}` });
+    const office = new Map<string, number>();
+    for (const d of days) for (const [o, n] of Object.entries(d.byOffice ?? {})) office.set(o, (office.get(o) ?? 0) + (n as number));
+    const top = [...office.entries()].sort((a, b) => b[1] - a[1])[0];
+    if (top && office.size > 1) out.push({ icon: "📍", tone: "info", text: `งานมากสุดที่ ${OFFICE_ORDER.find((o) => o.key === top[0])?.label ?? top[0]}: ${top[1]} คน (${Math.round((top[1] / tot.people) * 100)}% ของลูกค้า)` });
+    out.push({ icon: "🧮", tone: "info", text: `กำไรเฉลี่ย ${money(tot.profit / tot.people)} บาทต่อคน` });
+    const lossDays = days.filter((d) => d.profit < 0);
+    if (lossDays.length) out.push({ icon: "🔻", tone: "bad", text: `ขาดทุน ${lossDays.length} วัน: ${lossDays.map((d) => `${dm(d.day)} (${money(d.profit)})`).join(" · ")}` });
+    else if (days.length > 1) { const best = [...days].sort((a, b) => b.profit - a.profit)[0]; out.push({ icon: "⭐", tone: "good", text: `วันที่กำไรดีสุด ${dm(best.day)}: ${money(best.profit)} จาก ${best.people} คน` }); }
+    if (tot.toCollect + tot.waiting > 0) out.push({ icon: "💰", tone: "bad", text: `เงินหน้างานยังไม่เข้า ${money(tot.toCollect + tot.waiting)} (ต้องเก็บ ${money(tot.toCollect)} · รอโอน ${money(tot.waiting)})` });
+    return out.slice(0, 5);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [days, prev, agents]);
 
   return (
     <main className="mx-auto max-w-4xl p-3 sm:p-5">
@@ -100,15 +147,35 @@ export default function DashboardPage() {
           ✏️ ยอดขายรวมการแก้ยอดในบัญชีเอเจนต์แล้ว: {data!.corrections!.map((c) => `${c.agent} ${c.day.slice(8, 10)}/${c.day.slice(5, 7)} ${c.diff > 0 ? "+" : "−"}${money(Math.abs(c.diff))} (${c.n} รายการ)`).join(" · ")}
         </div>
       )}
+      {/* what the numbers say */}
+      {insights.length > 0 && (
+        <section className="mb-3 rounded-xl border border-violet-200 bg-violet-50/70 p-3">
+          <h2 className="mb-1.5 text-sm font-bold text-violet-800">💡 สรุปที่ควรรู้</h2>
+          <ul className="space-y-1 text-sm">
+            {insights.map((x, i) => <li key={i} className={`flex gap-2 ${x.tone === "good" ? "text-emerald-800" : x.tone === "bad" ? "text-rose-700" : "text-slate-700"}`}><span className="flex-none">{x.icon}</span><span>{x.text}</span></li>)}
+          </ul>
+        </section>
+      )}
       {/* headline tiles */}
       <section className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
-        <Tile label="ลูกค้า" value={`${tot.people}`} sub={`มาแล้ว ${tot.arrived} · รัน ${tot.run} · 90 วัน ${tot.d90} ใบ${tot.jobs ? ` · วีซ่ายาว ${tot.jobs}` : ""}${tot.extras ? ` · นอกบอร์ด ${tot.extras}` : ""}`} tone="pink" />
-        <Tile label="ยอดขาย" value={money(tot.sale)} sub={`ต้นทุน ${money(tot.cost)}`} tone="blue" />
-        <Tile label="กำไรขั้นต้น" value={money(tot.profit)} sub={tot.sale ? `${Math.round((tot.profit / tot.sale) * 100)}% ของยอดขาย` : ""} tone={tot.profit >= 0 ? "green" : "rose"} big />
+        <Tile label="ลูกค้า" value={`${tot.people}`} sub={`มาแล้ว ${tot.arrived} · รัน ${tot.run} · 90 วัน ${tot.d90} ใบ${tot.jobs ? ` · วีซ่ายาว ${tot.jobs}` : ""}${tot.extras ? ` · นอกบอร์ด ${tot.extras}` : ""}`} tone="pink" delta={delta("people")} />
+        <Tile label="ยอดขาย" value={money(tot.sale)} sub={`ต้นทุน ${money(tot.cost)}`} tone="blue" delta={delta("sale")} />
+        <Tile label="กำไรขั้นต้น" value={money(tot.profit)} sub={tot.sale ? `${Math.round((tot.profit / tot.sale) * 100)}% ของยอดขาย` : ""} tone={tot.profit >= 0 ? "green" : "rose"} big delta={delta("profit")} />
         <Tile label="เงินหน้างาน" value={money(tot.collected)} sub={`ต้องเก็บ ${money(tot.toCollect)} · รอโอน ${money(tot.waiting)}${tot.hold ? ` · hold ${tot.hold}` : ""}`} tone="amber" />
       </section>
 
       <AheadCard />
+
+      {days.length > 1 && (
+        <Card title={`แนวโน้มสะสม: ยอดขายและกำไร${prev && prev.length ? ` เทียบ${pr.label}` : ""}`}>
+          <TrendLines days={days} prev={prev ?? []} />
+          <div className="mt-2 flex flex-wrap gap-3 text-xs text-slate-600">
+            <span className="flex items-center gap-1"><span className="inline-block h-0.5 w-5 bg-blue-500" />ยอดขายสะสม</span>
+            <span className="flex items-center gap-1"><span className="inline-block h-0.5 w-5 bg-emerald-500" />กำไรสะสม</span>
+            {prev && prev.length > 0 && <span className="flex items-center gap-1"><span className="inline-block w-5 border-t-2 border-dashed border-slate-400" />{pr.label} (เส้นประ)</span>}
+          </div>
+        </Card>
+      )}
 
       {days.length > 1 && (
         <>
@@ -357,14 +424,51 @@ function AheadCard() {
   );
 }
 
-function Tile({ label, value, sub, tone, big }: { label: string; value: string; sub?: string; tone: "pink" | "blue" | "green" | "rose" | "amber"; big?: boolean }) {
+function Tile({ label, value, sub, tone, big, delta }: { label: string; value: string; sub?: string; tone: "pink" | "blue" | "green" | "rose" | "amber"; big?: boolean; delta?: { pct: number | null; was: number; label: string } }) {
   const c = { pink: "bg-pink-50 text-pink-700", blue: "bg-blue-50 text-blue-700", green: "bg-emerald-50 text-emerald-700", rose: "bg-rose-50 text-rose-700", amber: "bg-amber-50 text-amber-700" }[tone];
   return (
     <div className={`rounded-xl px-3 py-2 ${c}`}>
       <div className="text-[11px] opacity-70">{label}</div>
       <div className={`font-bold tabular-nums ${big ? "text-2xl" : "text-xl"}`}>{value}</div>
+      {delta && delta.pct !== null && (
+        <div className={`text-[11px] font-bold ${delta.pct > 0 ? "text-emerald-600" : delta.pct < 0 ? "text-rose-600" : "text-slate-500"}`} title={`${delta.label}: ${money(delta.was)}`}>
+          {delta.pct > 0 ? "▲" : delta.pct < 0 ? "▼" : "•"} {delta.pct > 0 ? "+" : ""}{delta.pct}% <span className="font-normal opacity-80">จาก{delta.label}</span>
+        </div>
+      )}
       {sub && <div className="text-[11px] opacity-70">{sub}</div>}
     </div>
+  );
+}
+
+// running totals over the period: sales (blue) and profit (green); the comparison period is dashed
+function TrendLines({ days, prev }: { days: DaySummary[]; prev: DaySummary[] }) {
+  const W = 720, H = 180, padL = 52, padB = 18, padT = 22;
+  const run = (ds: DaySummary[], k: "sale" | "profit") => { let a = 0; return ds.map((d) => (a += d[k] ?? 0)); };
+  const cur = { sale: run(days, "sale"), profit: run(days, "profit") };
+  const old = { sale: run(prev, "sale"), profit: run(prev, "profit") };
+  const n = Math.max(days.length, prev.length, 2);
+  const all = [...cur.sale, ...cur.profit, ...old.sale, ...old.profit, 0];
+  const max = Math.max(1, ...all), min = Math.min(0, ...all);
+  const x = (i: number) => padL + (i * (W - padL - 6)) / (n - 1);
+  const y = (v: number) => padT + ((max - v) * (H - padB - padT)) / (max - min);
+  const path = (vs: number[]) => vs.map((v, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(" ");
+  const last = days.length - 1;
+  return (
+    <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" aria-label="ยอดขายและกำไรสะสม">
+      <line x1={padL} x2={W} y1={y(0)} y2={y(0)} stroke="#cbd5e1" strokeWidth={1} />
+      <text x={padL - 4} y={y(max) + 8} fontSize={9} textAnchor="end" fill="#94a3b8">{money(max)}</text>
+      <text x={padL - 4} y={y(0) + 3} fontSize={9} textAnchor="end" fill="#94a3b8">0</text>
+      {old.sale.length > 1 && <path d={path(old.sale)} fill="none" stroke="#93c5fd" strokeWidth={1.5} strokeDasharray="4 4" />}
+      {old.profit.length > 1 && <path d={path(old.profit)} fill="none" stroke="#6ee7b7" strokeWidth={1.5} strokeDasharray="4 4" />}
+      <path d={path(cur.sale)} fill="none" stroke="#3b82f6" strokeWidth={2.5} strokeLinejoin="round" />
+      <path d={path(cur.profit)} fill="none" stroke="#10b981" strokeWidth={2.5} strokeLinejoin="round" />
+      <circle cx={x(last)} cy={y(cur.sale[last])} r={3.5} fill="#3b82f6" />
+      <circle cx={x(last)} cy={y(cur.profit[last])} r={3.5} fill="#10b981" />
+      <text x={Math.min(x(last), W - 4)} y={y(cur.sale[last]) - 6} fontSize={10} fontWeight={700} textAnchor="end" fill="#1d4ed8">{money(cur.sale[last])}</text>
+      <text x={Math.min(x(last), W - 4)} y={y(cur.profit[last]) - 6} fontSize={10} fontWeight={700} textAnchor="end" fill="#047857">{money(cur.profit[last])}</text>
+      <text x={padL} y={H - 4} fontSize={9} fill="#94a3b8">{dm(days[0].day)}</text>
+      <text x={x(last)} y={H - 4} fontSize={9} textAnchor="end" fill="#94a3b8">{dm(days[last].day)}</text>
+    </svg>
   );
 }
 function Card({ title, children }: { title: string; children: React.ReactNode }) {
