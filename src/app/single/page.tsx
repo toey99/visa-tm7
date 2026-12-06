@@ -699,7 +699,7 @@ export default function Page() {
             <div className={`mt-2 rounded-lg px-3 py-2 text-sm ${qaMsg.type === "ok" ? "bg-emerald-100 text-emerald-900" : qaMsg.type === "warn" ? "bg-amber-100 text-amber-900" : "bg-rose-100 text-rose-800"}`}>
               {qaMsg.text}
               {qaMsg.type === "warn" && <button type="button" className="ml-2 underline" onClick={() => void addToBoard(true)}>เพิ่มซ้ำอีกใบ</button>}
-              {qaMsg.type === "ok" && <a className="ml-2 font-semibold underline" href="/today">เปิดบอร์ด</a>}
+              {qaMsg.type === "ok" && <a className="ml-2 font-semibold underline" href="/field">ดูรายชื่อหน้างาน</a>}
             </div>
           )}
         </section>
