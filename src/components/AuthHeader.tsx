@@ -18,6 +18,7 @@ type Section = { id: string; icon: string; label: string; on: string; soft: stri
 export const SECTIONS: Section[] = [
   { id: "daily", icon: "📋", label: "งานประจำวัน", on: "bg-pink-500 text-white", soft: "bg-pink-50", hover: "hover:bg-pink-50", text: "text-pink-600", pages: [
     { href: "/today", label: "ต่อวีซ่า (งานวันนี้)" },
+    { href: "/field", label: "📱 หน้างาน (มือถือ)" },
     { href: "/visarun", label: "🚗 Visa Run" },
     { href: "/d90", label: "📥 90 วัน" },
     { href: "/todo", label: "📝 งานค้าง" },
