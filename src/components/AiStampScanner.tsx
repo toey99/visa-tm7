@@ -10,7 +10,7 @@ import { downscaleImage } from "@/lib/today/clientTools";
 
 export type StampScanResult = Pick<AnalyzedDoc, "arrivalDate" | "admittedUntil" | "portOfArrival" | "arrivedBy" | "visaType">;
 
-export default function AiStampScanner({ onScan, onError }: { onScan: (d: StampScanResult) => void; onError: (m: string) => void }) {
+export default function AiStampScanner({ onScan, onError }: { onScan: (d: StampScanResult, image?: Blob) => void; onError: (m: string) => void }) {
   const [scanning, setScanning] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -26,7 +26,7 @@ export default function AiStampScanner({ onScan, onError }: { onScan: (d: StampS
         onError("ภาพนี้ไม่น่าใช่หน้าตราเข้าเมือง (อ่านวันเข้าเมืองไม่เจอ) ลองถ่ายใหม่ให้เห็นตราสีแดงชัด ๆ");
         return;
       }
-      onScan(r.data);
+      onScan(r.data, blob);
     } catch {
       onError("อัปโหลดรูปตราไม่สำเร็จ ลองใหม่อีกครั้ง");
     } finally {
