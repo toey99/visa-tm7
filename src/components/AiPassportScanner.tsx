@@ -59,7 +59,7 @@ export default function AiPassportScanner({
   onScan,
   onError,
 }: {
-  onScan: (data: AiScanResult) => void;
+  onScan: (data: AiScanResult, image?: Blob) => void;   // image = the downscaled picture that was read
   onError: (msg: string) => void;
 }) {
   const [scanning, setScanning] = useState(false);
@@ -87,7 +87,7 @@ export default function AiPassportScanner({
       const result = await scanPassport(fd);
 
       if (result.ok) {
-        onScan(result.data);
+        onScan(result.data, upload);
       } else {
         onError(result.error);
       }

@@ -8,6 +8,8 @@ import { buildTm7Filename } from "@/lib/tm7-filename";
 import AiPassportScanner, { type AiScanResult } from "@/components/AiPassportScanner";
 import AiTm30Scanner, { type AiTm30ScanResult } from "@/components/AiTm30Scanner";
 import AiStampScanner, { type StampScanResult } from "@/components/AiStampScanner";
+import { MAIN_AGENTS, DIRECT_CUSTOMER } from "@/lib/today/agents";
+import { downscaleImage } from "@/lib/today/clientTools";
 
 type FormState = {
   title: Title;
@@ -91,6 +93,12 @@ export default function Page() {
   const [scanWarning, setScanWarning] = useState<string>("");
   const [tm30Message, setTm30Message] = useState<{ type: "success" | "error"; text: string } | null>(null);
   const [tm30File, setTm30File] = useState<File | null>(null);
+  // ---- "add to the day board" (so a walk-in keyed here is not keyed again at home) ----
+  const [scanDocs, setScanDocs] = useState<{ passport?: Blob; stamp?: Blob }>({});   // pictures read by the scanners, attached to the board card
+  const [chineseName, setChineseName] = useState("");
+  const [qa, setQa] = useState({ agent: "", subAgent: "", vip: false, pay: "nocollect" as "collect" | "nocollect", amount: "" });
+  const [qaBusy, setQaBusy] = useState(false);
+  const [qaMsg, setQaMsg] = useState<{ type: "ok" | "warn" | "error"; text: string } | null>(null);
   const [holidays, setHolidays] = useState<string[]>([]);
   useEffect(() => { setHolidays(loadHolidays()); }, []);
   // Android Chrome has no built-in inline PDF viewer, so a blob PDF inside an
@@ -111,7 +119,9 @@ export default function Page() {
     setForm((prev) => (prev.appointmentDate ? prev : { ...prev, appointmentDate: todayDdmmyyyy() }));
   }, []);
 
-  function handleAiScan(data: AiScanResult) {
+  function handleAiScan(data: AiScanResult, image?: Blob) {
+    if (image) setScanDocs((d) => ({ ...d, passport: image }));
+    setChineseName((data as { chineseName?: string }).chineseName ?? "");
     const missing: string[] = [];
     if (!data.firstName) missing.push("first name");
     if (!data.lastName) missing.push("last name");
@@ -146,7 +156,8 @@ export default function Page() {
     setScanWarning(msg);
   }
 
-  function handleStampScan(d: StampScanResult) {
+  function handleStampScan(d: StampScanResult, image?: Blob) {
+    if (image) setScanDocs((x) => ({ ...x, stamp: image }));
     setForm((prev) => ({
       ...prev,
       arrivalDate: d.arrivalDate || prev.arrivalDate,
@@ -304,6 +315,52 @@ export default function Page() {
     }
   }
 
+
+  // Put this person on the day board of the form's date + office. Pictures first (under a new
+  // person id), then one call that writes the card — the board, summary and accounts see it at once.
+  async function addToBoard(force = false) {
+    setQaMsg(null);
+    if (!/^\d{2}\/\d{2}\/\d{4}$/.test(form.appointmentDate)) { setQaMsg({ type: "error", text: "ใส่วันที่นัด (DD/MM/YYYY) ก่อน" }); return; }
+    if (!form.lastName && !form.firstName && !form.passportNo) { setQaMsg({ type: "error", text: "ยังไม่มีชื่อหรือเลขพาสปอร์ต" }); return; }
+    if (!qa.agent) { setQaMsg({ type: "error", text: "เลือกเอเย่นต์ก่อน (ลูกค้ามาเองเลือก “ลูกค้าตรง”)" }); return; }
+    if (qa.pay === "collect" && !Number(qa.amount)) { setQaMsg({ type: "error", text: "ใส่ยอดที่ต้องเก็บ" }); return; }
+    setQaBusy(true);
+    try {
+      const day = form.appointmentDate.replace(/\//g, "");
+      const id = `q${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
+      const files: { id: string; kind: string; name: string; mime: string; path: string }[] = [];
+      const up = async (kind: string, blob: Blob, ext: string) => {
+        const fid = `${kind}${Math.random().toString(36).slice(2, 8)}`;
+        const fd = new FormData();
+        fd.set("path", `days/${day}/${form.office}/${id}/doc-${fid}.${ext}`);
+        fd.set("file", new File([blob], `${kind}.${ext}`, { type: blob.type || "image/jpeg" }));
+        const r = await fetch("/api/day/file", { method: "POST", body: fd });
+        if (r.ok) files.push({ id: fid, kind, name: `${kind}.${ext}`, mime: blob.type || "image/jpeg", path: (await r.json()).path });
+      };
+      if (!force) {   // on a duplicate retry the pictures are not sent twice
+        if (scanDocs.passport) await up("passport", scanDocs.passport, "jpg");
+        if (scanDocs.stamp) await up("stamp", scanDocs.stamp, "jpg");
+        if (tm30File) {
+          const isPdf = tm30File.type === "application/pdf";
+          await up("tm30", isPdf ? tm30File : await downscaleImage(tm30File, 1800), isPdf ? "pdf" : "jpg");
+        }
+      }
+      const { appointmentDate: _d, formLocation: _l, office: _o, extensionDays: _e, extensionReason: _r, ...person } = form;
+      void _d; void _l; void _o; void _e; void _r;
+      const fields = {
+        ...person, chineseName, agent: qa.agent, subAgent: qa.subAgent, vip: qa.vip,
+        pay: qa.pay, amount: qa.pay === "collect" ? String(Number(qa.amount) || "") : "",
+      };
+      const r = await fetch("/api/day/quick-add", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ date: form.appointmentDate, office: form.office, id, fields, files, force }) });
+      const j = await r.json();
+      if (!r.ok) throw new Error(j.error ?? `HTTP ${r.status}`);
+      if (j.duplicate) { setQaMsg({ type: "warn", text: `พาสปอร์ตนี้อยู่บนบอร์ด ${OFFICES[form.office].label} ${form.appointmentDate} แล้ว (ลำดับ ${j.order} ${j.name})` }); return; }
+      setQaMsg({ type: "ok", text: `✅ เข้าบอร์ด ${OFFICES[form.office].label} ${form.appointmentDate} แล้ว — ลำดับที่ ${j.order} (รวม ${j.total} คน)${files.length ? ` · แนบรูป ${files.length} ไฟล์` : ""}` });
+    } catch (e) {
+      setQaMsg({ type: "error", text: e instanceof Error ? e.message : String(e) });
+    } finally { setQaBusy(false); }
+  }
+
   function handleReset() {
     if (pdfUrl) URL.revokeObjectURL(pdfUrl);
     setPdfUrl("");
@@ -312,6 +369,8 @@ export default function Page() {
     setScanWarning("");
     setTm30Message(null);
     setTm30File(null);
+    setScanDocs({}); setChineseName(""); setQaMsg(null);
+    setQa((q) => ({ ...q, subAgent: "", vip: false, amount: "" }));   // the agent usually stays the same for the next walk-in
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
@@ -615,6 +674,35 @@ export default function Page() {
             </datalist>
           </Field>
         </Section>
+
+        {/* add this person to the day board */}
+        <section className="rounded-2xl border-2 border-emerald-200 bg-emerald-50/60 p-4">
+          <h2 className="text-sm font-bold text-emerald-800">➕ เพิ่มลูกค้าคนนี้เข้าบอร์ดงาน</h2>
+          <p className="mt-0.5 text-xs text-emerald-900/70">ลูกค้าเติมหน้างาน: กดตรงนี้แล้วขึ้นบอร์ด {OFFICES[form.office].label} วันที่ {form.appointmentDate || "…"} ทันที ไม่ต้องคีย์ซ้ำทีหลัง</p>
+          <div className="mt-3 flex flex-wrap gap-1.5">
+            {[...MAIN_AGENTS, DIRECT_CUSTOMER].map((a) => (
+              <button key={a} type="button" onClick={() => setQa((q) => ({ ...q, agent: a }))} className={`rounded-full px-3 py-1.5 text-sm font-semibold ${qa.agent === a ? "bg-emerald-600 text-white" : "border border-slate-300 bg-white text-slate-700"}`}>{a}</button>
+            ))}
+          </div>
+          <div className="mt-2 grid grid-cols-2 gap-2">
+            <input className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm" placeholder="เอเย่นต์ย่อย / หมายเหตุ (ถ้ามี)" value={qa.subAgent} onChange={(e) => setQa((q) => ({ ...q, subAgent: e.target.value }))} />
+            <input className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm" placeholder="ชื่อจีน 中文名" value={chineseName} onChange={(e) => setChineseName(e.target.value)} />
+          </div>
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            <button type="button" onClick={() => setQa((q) => ({ ...q, pay: "nocollect" }))} className={`rounded-lg px-3 py-2 text-sm font-semibold ${qa.pay === "nocollect" ? "bg-sky-500 text-white" : "border border-slate-300 bg-white text-slate-700"}`}>🤝 ไม่เก็บ</button>
+            <button type="button" onClick={() => setQa((q) => ({ ...q, pay: "collect" }))} className={`rounded-lg px-3 py-2 text-sm font-semibold ${qa.pay === "collect" ? "bg-amber-400 text-amber-950" : "border border-slate-300 bg-white text-slate-700"}`}>💰 เก็บเงินหน้างาน</button>
+            {qa.pay === "collect" && <input className="w-28 rounded-lg border border-amber-300 bg-white px-3 py-2 text-sm" inputMode="numeric" placeholder="ยอด (บาท)" value={qa.amount} onChange={(e) => setQa((q) => ({ ...q, amount: e.target.value.replace(/[^\d]/g, "") }))} />}
+            <button type="button" onClick={() => setQa((q) => ({ ...q, vip: !q.vip }))} className={`rounded-lg px-3 py-2 text-sm font-semibold ${qa.vip ? "bg-yellow-300 text-yellow-950" : "border border-slate-300 bg-white text-slate-700"}`}>👑 VIP</button>
+          </div>
+          <button type="button" disabled={qaBusy} onClick={() => void addToBoard(false)} className="mt-3 w-full rounded-xl bg-emerald-600 px-4 py-3 text-sm font-bold text-white shadow-sm disabled:opacity-50">{qaBusy ? "กำลังบันทึก…" : "➕ บันทึกเข้าบอร์ด"}</button>
+          {qaMsg && (
+            <div className={`mt-2 rounded-lg px-3 py-2 text-sm ${qaMsg.type === "ok" ? "bg-emerald-100 text-emerald-900" : qaMsg.type === "warn" ? "bg-amber-100 text-amber-900" : "bg-rose-100 text-rose-800"}`}>
+              {qaMsg.text}
+              {qaMsg.type === "warn" && <button type="button" className="ml-2 underline" onClick={() => void addToBoard(true)}>เพิ่มซ้ำอีกใบ</button>}
+              {qaMsg.type === "ok" && <a className="ml-2 font-semibold underline" href="/today">เปิดบอร์ด</a>}
+            </div>
+          )}
+        </section>
 
         {error && (
           <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
