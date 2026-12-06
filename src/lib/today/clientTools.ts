@@ -405,6 +405,8 @@ export async function jpegPreview(png: Blob, maxWidth = 1000, quality = 0.8): Pr
     return await new Promise<Blob>((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error("preview failed"))), "image/jpeg", quality));
   } finally { URL.revokeObjectURL(url); }
 }
+/** A picture small enough to send by chat: JPEG at full card width (a 3 MB PNG goes to LINE as a slow "file", a JPEG as a normal photo). */
+export const chatJpeg = (png: Blob) => jpegPreview(png, 1600, 0.86);
 export async function captureNode(el: HTMLElement, pixelRatio = 2): Promise<Blob | null> {
   const hti = await getHtmlToImage();
   await waitForImages(el);
