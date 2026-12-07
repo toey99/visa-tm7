@@ -134,6 +134,46 @@ export function createDayStore(ns: DayNamespace) {
     return blob;
   }
 
+  // The four outputs (tm7 / ai-photo / photo-white / collect) keep a fixed file name, and a person's
+  // record version changes on every tick or edit — so keying the device copy by that version alone
+  // made a phone download every TM.7 and photo again after any small change. Now:
+  //   • same record version as the kept copy → use it, no request (as before);
+  //   • otherwise ask the server with the kept copy's ETag → "304, unchanged" costs no data;
+  //   • really regenerated → downloaded and kept with its new ETag.
+  async function downloadOutput(path: string, ver: string): Promise<Blob | null> {
+    let kept: Blob | null = null, etag = "";
+    try {
+      const c = await fileCache();
+      const exact = ver ? await c?.match(cacheUrl(path, ver)) : undefined;
+      if (exact) { const b = await exact.blob(); if (b.size) return b; }
+      const any = await c?.match(cacheUrl(path, ""), { ignoreSearch: true });
+      if (any) { etag = any.headers.get("x-etag") ?? ""; const b = await any.blob(); if (b.size && etag) kept = b; else etag = ""; }
+    } catch { kept = null; etag = ""; }
+    const keep = async (blob: Blob, tag: string) => {
+      try {
+        const c = await fileCache();
+        if (!c || !blob.size || !ver) return;
+        await c.delete(cacheUrl(path, ""), { ignoreSearch: true });
+        await c.put(cacheUrl(path, ver), new Response(blob, { headers: { "content-type": blob.type || "application/octet-stream", ...(tag ? { "x-etag": tag } : {}) } }));
+      } catch { /* storage full or unavailable */ }
+    };
+    const once = async (): Promise<Blob | null> => {
+      const r = await fetch(`/api/day/file?path=${encodeURIComponent(path)}`, kept && etag ? { headers: { "If-None-Match": etag } } : undefined);
+      if (r.status === 304 && kept) { void keep(kept, etag); return kept; }
+      if (!r.ok) return null;
+      const raw = await r.blob();
+      const type = raw.type && raw.type !== "application/octet-stream" ? raw.type : mimeOf(path, "image/jpeg");
+      const blob = raw.type === type ? raw : new Blob([raw], { type });
+      void keep(blob, r.headers.get("etag") ?? "");
+      return blob;
+    };
+    return withSlot(async () => {
+      try { const b = await once(); if (b) return b; } catch { /* retry below */ }
+      await new Promise((r) => setTimeout(r, 700));
+      try { return await once(); } catch { return null; }
+    });
+  }
+
   // Paths already uploaded, keyed by object identity (a Blob is re-uploaded only if it's a new object).
   const uploaded = new WeakMap<Blob, string>();
   // Failed downloads are kept as empty placeholder blobs so the person still
@@ -201,7 +241,7 @@ export function createDayStore(ns: DayNamespace) {
     }));
     const pick = async (path?: string) => {
       if (!path) return undefined;
-      const b = await downloadBlobRetry(path, r.updatedAt || null);   // fixed file name → keyed by the record's version
+      const b = r.updatedAt ? await downloadOutput(path, r.updatedAt) : await downloadBlobRetry(path, null);   // fixed file name → device copy checked by version, then by ETag
       onOne?.();
       if (b) uploaded.set(b, path);
       return b ?? undefined;
@@ -242,7 +282,8 @@ export function createDayStore(ns: DayNamespace) {
 
   // ---------- public API (same shape the page used with IndexedDB) ----------
 
-  async function loadDay(date: string, office = ""): Promise<{ people: Person[]; meta: DayMeta | null; stale?: boolean }> {
+  // onIndex: called as soon as the day's text arrives (before any picture), so the page can show who is on the board while the files download
+  async function loadDay(date: string, office = "", onIndex?: (people: PersonRef[]) => void): Promise<{ people: Person[]; meta: DayMeta | null; stale?: boolean }> {
     const day = dayKeyOf(date);
     const token = ++loadToken;
     if (saveTimer) { window.clearTimeout(saveTimer); saveTimer = undefined; }
@@ -263,6 +304,7 @@ export function createDayStore(ns: DayNamespace) {
       if (!r.ok) throw new Error((await r.json().catch(() => ({ error: `HTTP ${r.status}` }))).error);
       const idx = (await r.json()) as Partial<DayIndex> & { metaAt?: string };
       const refs = idx.people ?? [];
+      if (token === loadToken) { try { onIndex?.(refs); } catch { /* preview only */ } }
       const total = refs.reduce((n, p) => n + p.files.length + [p.tm7Pdf, p.aiPhoto, p.photo, p.collectImage].filter(Boolean).length, 0);
       let done = 0;
       const tick = () => { done++; loadProgress = `${done}/${total} ไฟล์`; };

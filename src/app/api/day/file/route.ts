@@ -40,9 +40,17 @@ export async function GET(req: NextRequest) {
   try {
     const r = await blobGetByPath(path);
     if (!r || !r.ok) return NextResponse.json({ error: "not found" }, { status: 404 });
+    // The device already holds this exact file (same ETag) → answer 304 and send no bytes.
+    // A regenerated TM.7 / photo gets a new ETag from the store, so it is downloaded again.
+    const etag = r.headers.get("etag") ?? "";
+    const have = req.headers.get("if-none-match") ?? "";
+    if (etag && have && have === etag) {
+      await r.body?.cancel().catch(() => {});
+      return new NextResponse(null, { status: 304, headers: { ETag: etag, "Cache-Control": "private, max-age=3600" } });
+    }
     return new NextResponse(r.body, {
       status: 200,
-      headers: { "Content-Type": contentTypeFor(path, r.headers.get("content-type")), "Cache-Control": "private, max-age=3600" },
+      headers: { "Content-Type": contentTypeFor(path, r.headers.get("content-type")), "Cache-Control": "private, max-age=3600", ...(etag ? { ETag: etag } : {}) },
     });
   } catch (e) {
     return NextResponse.json({ error: e instanceof Error ? e.message : "read failed" }, { status: 500 });
