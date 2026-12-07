@@ -158,7 +158,7 @@ export function createDayStore(ns: DayNamespace) {
       } catch { /* storage full or unavailable */ }
     };
     const once = async (): Promise<Blob | null> => {
-      const r = await fetch(`/api/day/file?path=${encodeURIComponent(path)}`, kept && etag ? { headers: { "If-None-Match": etag } } : undefined);
+      const r = await fetch(`/api/day/file?path=${encodeURIComponent(path)}`, kept && etag ? { headers: { "If-None-Match": etag } } : { cache: "no-store" });   // the device copy is the cache — never the browser's own hour-old one (it may predate a regenerated file and carries no ETag)
       if (r.status === 304 && kept) { void keep(kept, etag); return kept; }
       if (!r.ok) return null;
       const raw = await r.blob();
