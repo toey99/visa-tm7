@@ -80,6 +80,8 @@ export default function DayBoard({ mode }: { mode: BoardMode }) {
   const [people, setPeople] = useState<Person[]>([]);
   const [meta, setMeta] = useState<DayMeta>({ ...DEFAULTS });
   const [loaded, setLoaded] = useState(false);
+  // names shown while the day's pictures are still downloading (read-only; the real cards replace it)
+  const [preview, setPreview] = useState<{ id: string; order: number; name: string; cn: string; sub: string; arrived: boolean }[]>([]);
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
   const [working, setWorking] = useState(false);
@@ -101,8 +103,15 @@ export default function DayBoard({ mode }: { mode: BoardMode }) {
     setLoaded(false);
     setStatus(`กำลังโหลดข้อมูลวัน ${date} · ${OFFICES[off].label}…`);
     setPeople([]);
-    const { people: p, meta: m, stale } = await loadDay(date, off);
+    setPreview([]);
+    const { people: p, meta: m, stale } = await loadDay(date, off, (refs) => setPreview(
+      refs.filter((r) => !r.cancelled && !r.movedTo).sort((a, b) => a.order - b.order).map((r) => ({
+        id: r.id, order: r.order, arrived: !!r.arrived,
+        name: [r.fields?.lastName, r.fields?.firstName].filter(Boolean).join(" ") || "(ยังไม่มีชื่อ)", cn: r.fields?.chineseName ?? "",
+        sub: [r.fields?.passportNo, r.fields?.agent, r.fields?.pay === "collect" && r.fields?.amount ? `เก็บ ${r.fields.amount}` : ""].filter(Boolean).join(" · "),
+      }))));
     if (stale) return; // user switched to another day meanwhile
+    setPreview([]);
     setPeople(p);
     // the office we navigated to always wins over whatever the saved meta says
     const merged = { ...DEFAULTS, ...(m ?? {}), date, office: off };
@@ -154,6 +163,22 @@ export default function DayBoard({ mode }: { mode: BoardMode }) {
     return () => { unsub(); window.clearInterval(t); window.clearInterval(sync); window.removeEventListener("beforeunload", onLeave); window.removeEventListener("pagehide", onLeave); document.removeEventListener("visibilitychange", onVis); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [openDay]);
+
+  // shown in place of the cards until every file of the day is here
+  const loadingPreview = !preview.length ? <div className="py-10 text-center text-slate-500">กำลังโหลด…</div> : (
+    <div className="mb-3 rounded-2xl border border-sky-200 bg-sky-50/60 p-3">
+      <p className="text-sm font-semibold text-sky-800">⏳ กำลังโหลดรูปและเอกสาร {saveState.replace("กำลังโหลด… ", "")} — รายชื่อ {preview.length} คน ดูได้ก่อน แก้ไขได้เมื่อโหลดครบ</p>
+      <ol className="mt-2 grid gap-1 sm:grid-cols-2">
+        {preview.map((x) => (
+          <li key={x.id} className="flex items-center gap-2 rounded-lg bg-white px-2 py-1.5 text-sm">
+            <span className="inline-flex h-6 w-6 flex-none items-center justify-center rounded-full bg-sky-200 text-xs font-bold text-sky-900">{x.order}</span>
+            <span className="min-w-0 flex-1"><span className="font-mono font-semibold">{x.name}</span> {x.cn}<span className="block truncate text-xs text-slate-500">{x.sub}</span></span>
+            {x.arrived && <span className="flex-none text-emerald-600">✅</span>}
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
 
   function updatePhotoSettings(patch: Partial<PhotoSettings>) {
     setPhotoSettings((prev) => {
@@ -1271,7 +1296,7 @@ export default function DayBoard({ mode }: { mode: BoardMode }) {
           {active.some((p) => p.fields.pay === "hold") && <span className="rounded-lg bg-violet-600 px-3 py-1 font-semibold text-white">🔒 hold พาสปอร์ต {active.filter((p) => p.fields.pay === "hold").length} คน (รอเอเจนซี่ยืนยันโอน)</span>}
         </div>
         {error && <div className="mb-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>}
-        {!loaded && <div className="py-10 text-center text-slate-500">กำลังโหลด…</div>}
+        {!loaded && loadingPreview}
 
         {/* groups that pay in one lump: one tap marks everyone still unpaid */}
         {pay.groups.length > 0 && (
@@ -1674,6 +1699,7 @@ export default function DayBoard({ mode }: { mode: BoardMode }) {
       )}
 
       <div className="mt-6 space-y-4">
+        {!loaded && preview.length > 0 && loadingPreview}
         {loaded && people.length === 0 && (
           <p className="rounded-2xl border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500">ยังไม่มีลูกค้าวันนี้ — ลากรูปลงด้านบน</p>
         )}
