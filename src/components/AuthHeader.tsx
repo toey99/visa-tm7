@@ -35,6 +35,7 @@ export const SECTIONS: Section[] = [
   { id: "money", icon: "💰", label: "การเงิน", on: "bg-emerald-500 text-white", soft: "bg-emerald-50", hover: "hover:bg-emerald-50", text: "text-emerald-600", pages: [
     { href: "/ledger", label: "📒 บัญชีเอเจนต์" },
     { href: "/slips", label: "🧾 สลิป" },
+    { href: "/slips/stats", label: "📊 สถิติเงินโอนเข้า" },
     { href: "/dashboard", label: "📊 Dashboard" },
   ] },
   { id: "tools", icon: "🧰", label: "เครื่องมือ", on: "bg-amber-400 text-white", soft: "bg-amber-50", hover: "hover:bg-amber-50", text: "text-amber-600", pages: [
