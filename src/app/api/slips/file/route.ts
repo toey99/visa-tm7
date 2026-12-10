@@ -2,8 +2,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { blobGetByPath, blobPut } from "@/lib/blob";
 import { isLedgerBook } from "@/lib/ledger/types";
+import { readSlipImage } from "@/lib/slips/ocr";
 
 export const runtime = "nodejs";
+export const maxDuration = 60;
 
 export async function GET(req: NextRequest) {
   const path = req.nextUrl.searchParams.get("path") ?? "";
@@ -30,8 +32,12 @@ export async function POST(req: NextRequest) {
     if (file.size > 3 * 1024 * 1024) return NextResponse.json({ error: "รูปใหญ่เกินไป" }, { status: 400 });
     const now = new Date(Date.now() + 7 * 3600 * 1000).toISOString();
     const path = `slips/${book}/img/${now.slice(0, 4)}${now.slice(5, 7)}/m${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}.jpg`;
-    await blobPut(path, await file.arrayBuffer(), "image/jpeg");
-    return NextResponse.json({ path });
+    const bytes = await file.arrayBuffer();
+    await blobPut(path, bytes, "image/jpeg");
+    // which bank received it (for the transfer statistics) — a convenience: the slip is kept even when the read fails
+    let bank = "";
+    try { bank = (await readSlipImage(bytes, "image/jpeg")).toBank; } catch { /* leave it unknown */ }
+    return NextResponse.json({ path, bank });
   } catch (e) {
     return NextResponse.json({ error: e instanceof Error ? e.message : "upload failed" }, { status: 500 });
   }

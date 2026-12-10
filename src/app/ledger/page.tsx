@@ -122,7 +122,7 @@ export default function LedgerPage() {
       fd.set("file", new File([await downscaleImage(file, 1400, 0.85)], "slip.jpg", { type: "image/jpeg" }));
       const r = await fetch("/api/slips/file", { method: "POST", body: fd });
       const j = await r.json(); if (!r.ok) throw new Error(j.error);
-      const next = [...adjs, { id: Date.now().toString(36), label: newLabel.trim() || (LEDGER_BOOKS[BOOK].lang === "zh" ? "转账 Transfer" : "เงินโอน"), amount, slip: j.path as string }];
+      const next = [...adjs, { id: Date.now().toString(36), label: newLabel.trim() || (LEDGER_BOOKS[BOOK].lang === "zh" ? "转账 Transfer" : "เงินโอน"), amount, slip: j.path as string, ...(j.bank ? { bank: j.bank as string } : {}) }];
       setAdjs(next); setNewLabel(""); setNewAmount("");
       await saveEdits({ adjustments: next });
     } catch (e) { setError(e instanceof Error ? e.message : String(e)); setBusy(""); }
