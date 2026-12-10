@@ -8,10 +8,11 @@
 // accounting rounds the slips were filed under (same as the closing ledger).
 
 import { useEffect, useMemo, useState } from "react";
-import { addDays, bankLabel, dayShort, dayTh, money } from "@/lib/slips/types";
+import { RECEIVE_BANKS, addDays, bankLabel, dayShort, dayTh, money, type ReceiveAccount } from "@/lib/slips/types";
 
 type Row = { day: string; who: string; bank: string; inAmt: number; inN: number; outAmt: number; outN: number };
-type Data = { from: string; to: string; today: string; rows: Row[]; unread: number };
+type Data = { from: string; to: string; today: string; rows: Row[]; unread: number; accounts: ReceiveAccount[]; loose: { printed: string; bank: string; n: number; amt: number }[] };
+type Draft = { id: string; label: string; bank: string; numbers: string };
 type By = "who" | "bank";
 type Group = "day" | "week" | "month";
 type Span = "this" | "last" | "m3" | "m6";
@@ -33,6 +34,25 @@ export default function SlipStatsPage() {
   const [by, setBy] = useState<By>("who");
   const [tick, setTick] = useState(0);
   const [reading, setReading] = useState("");
+  // the owner's own receiving accounts: a slip is matched to one by the digits it shows
+  const [editing, setEditing] = useState(false);
+  const [drafts, setDrafts] = useState<Draft[]>([]);
+  const [saving, setSaving] = useState(false);
+  function openEditor() {
+    setDrafts((data?.accounts ?? []).map((a) => ({ id: a.id, label: a.label, bank: a.bank, numbers: a.numbers.join(", ") })));
+    setEditing(true);
+  }
+  const setDraft = (i: number, patch: Partial<Draft>) => setDrafts((ds) => ds.map((d, k) => (k === i ? { ...d, ...patch } : d)));
+  async function saveAccounts() {
+    setSaving(true); setError("");
+    try {
+      const accounts = drafts.map((d) => ({ id: d.id, label: d.label, bank: d.bank, numbers: d.numbers.split(/[,\s]+/).map((n) => n.replace(/\D/g, "")).filter(Boolean) }));
+      const r = await fetch("/api/slips/accounts", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ accounts }) });
+      const j = await r.json(); if (!r.ok) throw new Error(j.error || "บันทึกไม่สำเร็จ");
+      setEditing(false); setTick((t) => t + 1);
+    } catch (e) { setError(e instanceof Error ? e.message : String(e)); }
+    setSaving(false);
+  }
 
   // older slips were filed before the receiving bank was recorded: read it from their pictures, a few at a time
   async function readBanks() {
@@ -66,7 +86,7 @@ export default function SlipStatsPage() {
 
   const view = useMemo(() => {
     const rows = data?.rows ?? [];
-    const dim = (r: Row) => (by === "who" ? r.who : bankLabel(r.bank));
+    const dim = (r: Row) => (by === "who" ? r.who : r.bank.startsWith("@") ? r.bank.slice(1) : bankLabel(r.bank));
     const sums = new Map<string, number>();
     for (const r of rows) if (r.inN > 0) sums.set(dim(r), (sums.get(dim(r)) ?? 0) + r.inAmt);
     const whos = [...sums.entries()].sort((a, b) => b[1] - a[1]).map(([k]) => k);
@@ -115,13 +135,45 @@ export default function SlipStatsPage() {
         <span className="mx-1 w-px self-stretch bg-slate-200" />
         {([["day", "รายวัน"], ["week", "รายสัปดาห์"], ["month", "รายเดือน"]] as [Group, string][]).map(([k, t]) => <button key={k} className={chip(group === k)} onClick={() => setGroup(k)}>{t}</button>)}
         <span className="mx-1 w-px self-stretch bg-slate-200" />
-        {([["who", "แยกเอเจนต์"], ["bank", "🏦 แยกธนาคารที่รับ"]] as [By, string][]).map(([k, t]) => <button key={k} className={chip(by === k)} onClick={() => setBy(k)}>{t}</button>)}
+        {([["who", "แยกเอเจนต์"], ["bank", "🏦 แยกบัญชี/ธนาคารที่รับ"]] as [By, string][]).map(([k, t]) => <button key={k} className={chip(by === k)} onClick={() => setBy(k)}>{t}</button>)}
       </div>
 
       {data && data.unread > 0 && !loading && (
         <div className="mt-3 flex flex-wrap items-center gap-2 rounded-2xl bg-amber-50 px-3 py-2 text-sm text-amber-800">
           <span>{reading || `มีสลิป ${data.unread} ใบที่ลงไว้ก่อนระบบเริ่มจดธนาคารที่รับเงิน`}</span>
           {!reading && <button className="rounded-full bg-amber-400 px-3 py-1 font-semibold text-white hover:bg-amber-500" onClick={() => void readBanks()}>🔄 อ่านธนาคารจากรูปสลิป</button>}
+        </div>
+      )}
+
+      {data && !loading && by === "bank" && (
+        <div className="mt-3 rounded-2xl bg-sky-50 px-3 py-2 text-sm text-sky-900">
+          <div className="flex flex-wrap items-center gap-2">
+            <span>🏦 บัญชีรับเงินของฉัน: {data.accounts.length ? data.accounts.map((a) => `${a.label} (${bankLabel(a.bank)})`).join(" · ") : "ยังไม่ได้ตั้ง — ตั้งแล้วระบบจะจับสลิปเข้าบัญชีให้ รวมถึงสลิปที่โอนผ่านพร้อมเพย์"}</span>
+            {!editing && <button className="rounded-full bg-sky-500 px-3 py-1 font-semibold text-white hover:bg-sky-600" onClick={openEditor}>⚙️ ตั้งบัญชี</button>}
+          </div>
+          {editing && (
+            <div className="mt-2 space-y-2">
+              {drafts.map((d, i) => (
+                <div key={d.id} className="flex flex-wrap items-center gap-2">
+                  <input className="w-40 rounded-lg border border-sky-200 px-2 py-1" placeholder="ชื่อเรียก เช่น กรุงเทพ หลัก" value={d.label} onChange={(e) => setDraft(i, { label: e.target.value })} />
+                  <select className="rounded-lg border border-sky-200 px-2 py-1" value={d.bank} onChange={(e) => setDraft(i, { bank: e.target.value })}>
+                    {Object.entries(RECEIVE_BANKS).filter(([k]) => k !== "PROMPTPAY").map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+                  </select>
+                  <input className="min-w-[14rem] flex-1 rounded-lg border border-sky-200 px-2 py-1" inputMode="numeric" placeholder="เลขบัญชีเต็ม และเบอร์/เลขพร้อมเพย์ที่ผูก (คั่นด้วย ,)" value={d.numbers} onChange={(e) => setDraft(i, { numbers: e.target.value })} />
+                  <button className="text-rose-500" onClick={() => setDrafts((ds) => ds.filter((_, k) => k !== i))}>ลบ</button>
+                </div>
+              ))}
+              <div className="flex flex-wrap gap-2">
+                <button className="rounded-full bg-white px-3 py-1 ring-1 ring-sky-200" onClick={() => setDrafts((ds) => [...ds, { id: `a${Date.now().toString(36)}`, label: "", bank: "BBL", numbers: "" }])}>＋ เพิ่มบัญชี</button>
+                <button className="rounded-full bg-emerald-500 px-3 py-1 font-semibold text-white disabled:opacity-50" disabled={saving} onClick={() => void saveAccounts()}>{saving ? "กำลังบันทึก…" : "บันทึก"}</button>
+                <button className="rounded-full bg-white px-3 py-1 ring-1 ring-slate-200" onClick={() => setEditing(false)}>ยกเลิก</button>
+              </div>
+              <p className="text-[11px] text-sky-700">ใส่เลขเต็ม (ระบบเก็บไว้ในเว็บนี้เท่านั้น) — สลิปพิมพ์เลขแบบปิดบางหลัก ระบบจะเทียบจากหลักที่เห็น</p>
+            </div>
+          )}
+          {data.loose.length > 0 && (
+            <p className="mt-2 text-xs text-sky-800">เลขบนสลิปที่ยังไม่เข้าบัญชีไหน: {data.loose.map((l) => `${l.printed} (${bankLabel(l.bank)} · ${l.n} ใบ · ${money(l.amt)})`).join(" , ")}</p>
+          )}
         </div>
       )}
 

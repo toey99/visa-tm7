@@ -4,10 +4,10 @@
 // plus hand-entered ledger lines that carry a slip picture (books without a slip room, e.g. uu).
 // Signed-in users only — the proxy gates this route.
 import { NextRequest, NextResponse } from "next/server";
-import { blobFetchUrl, blobGetByPath, blobList } from "@/lib/blob";
+import { blobFetchUrl, blobGetByPath, blobGetJson, blobList } from "@/lib/blob";
 import { LEDGER_BOOKS, type Adjustment, type LedgerBook } from "@/lib/ledger/types";
 import { readSlipImage } from "@/lib/slips/ocr";
-import { SLIP_BOOKS, addDays, bkkDay, counted, type SlipBookId, type SlipItem } from "@/lib/slips/types";
+import { SLIP_BOOKS, addDays, bkkDay, counted, matchAccount, type ReceiveAccount, type SlipBookId, type SlipItem } from "@/lib/slips/types";
 import { getSlip, safeDay, saveSlip } from "@/lib/slips/store";
 
 export const runtime = "nodejs";
@@ -65,6 +65,13 @@ export async function GET(req: NextRequest) {
       return r;
     };
     let unread = 0;
+    const accounts = (await blobGetJson<{ accounts?: ReceiveAccount[] }>("slips/accounts.json"))?.accounts ?? [];
+    // "@label" = one of the owner's accounts; otherwise the bank code read from the slip
+    const keyFor = (bank: string | undefined, printed: string | undefined) => {
+      const a = matchAccount(printed, accounts) ?? (!printed && bank ? (accounts.filter((x) => x.bank === bank).length === 1 ? accounts.find((x) => x.bank === bank)! : null) : null);
+      return a ? `@${a.label}` : bank ?? "";
+    };
+    const loose = new Map<string, { printed: string; bank: string; n: number; amt: number }>();
     const ledgerJob = Promise.all((Object.keys(LEDGER_BOOKS) as LedgerBook[]).flatMap((book) => months.map(async (m) => {
       const re = new RegExp(`^ledger/${book}/days/(\\d{4}-\\d{2}-\\d{2})\\.json$`);
       const days = await readAll<{ adjustments?: Adjustment[] }>(`ledger/${book}/days/${m}`, (p) => { const x = p.match(re); return !!x && inRange(x[1]); });
@@ -72,7 +79,7 @@ export async function GET(req: NextRequest) {
         const day = pathname.match(re)![1];
         for (const a of body?.adjustments ?? []) {
           if (!a || !a.slip || !(a.amount > 0)) continue;
-          const r = row(day, LEDGER_BOOKS[book].agent, a.bank ?? "");
+          const r = row(day, LEDGER_BOOKS[book].agent, keyFor(a.bank, undefined));
           r.inAmt += a.amount; r.inN++;
         }
       }
@@ -80,12 +87,18 @@ export async function GET(req: NextRequest) {
     for (const { book, it } of await slipsIn(months, inRange)) {
       if (it.out) { const r = row(it.day, SLIP_BOOKS[book].label, ""); r.outAmt += it.amount; r.outN++; continue; }
       if (needsBank(it)) unread++;
-      const r = row(it.day, SLIP_BOOKS[book].label, it.toBank ?? "");
+      const key = keyFor(it.toBank, it.toAcct);
+      if (!key.startsWith("@") && it.toAcct) {   // numbers that belong to no account yet → offered on the page
+        const k = `${it.toBank ?? ""}|${it.toAcct.toLowerCase()}`;
+        const l = loose.get(k) ?? { printed: it.toAcct, bank: it.toBank ?? "", n: 0, amt: 0 };
+        l.n++; l.amt += it.amount; loose.set(k, l);
+      }
+      const r = row(it.day, SLIP_BOOKS[book].label, key);
       r.inAmt += it.amount; r.inN++;
     }
     await ledgerJob;
     const list = [...rows.values()].map((r) => ({ ...r, inAmt: Math.round(r.inAmt * 100) / 100, outAmt: Math.round(r.outAmt * 100) / 100 })).sort((a, b) => a.day.localeCompare(b.day) || a.who.localeCompare(b.who) || a.bank.localeCompare(b.bank));
-    return NextResponse.json({ from, to, today, rows: list, unread }, { headers: { "Cache-Control": "no-store" } });
+    return NextResponse.json({ from, to, today, rows: list, unread, accounts, loose: [...loose.values()].sort((a, b) => b.amt - a.amt).slice(0, 30) }, { headers: { "Cache-Control": "no-store" } });
   } catch (e) {
     return NextResponse.json({ error: e instanceof Error ? e.message : String(e) }, { status: 500 });
   }
