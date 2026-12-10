@@ -37,7 +37,16 @@ export type SlipItem = {
   excluded?: boolean;    // set by hand: keep the picture, leave it out of the total
   out?: boolean;         // two-way books: true = WE paid this (ticket advance, charged to the agent); false / unset = the agent paid us
   note?: string;
+  toBank?: string;       // bank of the RECEIVING account, as a code from RECEIVE_BANKS ("" / unset = not read)
+  toAcct?: string;       // the receiving account number as printed (masked), for display only
+  bankRead?: boolean;    // the receiving bank was looked for (so an old slip is not re-read again and again)
 };
+// Receiving banks, for the transfer statistics. PROMPTPAY = paid to a PromptPay number and the slip names no bank.
+export const RECEIVE_BANKS: Record<string, string> = {
+  KBANK: "กสิกรไทย", SCB: "ไทยพาณิชย์", BBL: "กรุงเทพ", KTB: "กรุงไทย", BAY: "กรุงศรี", TTB: "ทีทีบี", GSB: "ออมสิน", BAAC: "ธ.ก.ส.",
+  UOB: "UOB", CIMB: "CIMB", LHB: "LH Bank", KKP: "เกียรตินาคินภัทร", TISCO: "ทิสโก้", PROMPTPAY: "พร้อมเพย์ (ไม่ระบุธนาคาร)", OTHER: "ธนาคารอื่น",
+};
+export const bankLabel = (code?: string) => (code ? RECEIVE_BANKS[code] ?? code : "ยังไม่ทราบธนาคาร");
 // closed: round (YYYY-MM-DD) → when it was closed. outSenders / inSenders (two-way books): payer names
 // learnt from slips whose direction was set by hand, so the next slip from that account is filed the same way.
 export type SlipState = { closed: Record<string, number>; outSenders?: string[]; inSenders?: string[] };

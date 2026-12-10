@@ -2,7 +2,7 @@
 import { GoogleGenAI, Type } from "@google/genai";
 import { isTransientGeminiError } from "@/lib/geminiError";
 
-export type SlipRead = { isSlip: boolean; amount: number; paidDate: string; paidTime: string; sender: string; bank: string; receiver: string; ref: string };
+export type SlipRead = { isSlip: boolean; amount: number; paidDate: string; paidTime: string; sender: string; bank: string; receiver: string; ref: string; toBank: string; toAcct: string; bankRead: boolean };
 
 const PROMPT = `This picture should be a Thai bank money-transfer slip (e-slip from a mobile banking app: Bangkok Bank, K PLUS / Kasikorn, SCB, Krungthai, Krungsri, ttb, GSB, PromptPay …).
 Return JSON matching the schema.
@@ -14,6 +14,8 @@ Return JSON matching the schema.
 - "time": HH:MM (24-hour) as printed.
 - "sender": the name of the account the money came FROM, as printed. "senderBank": that account's bank, short Thai or English name as printed.
 - "receiver": the name of the account / PromptPay the money went TO, as printed.
+- "receiverBank": the bank of the account the money went TO, as ONE code: KBANK (Kasikorn / กสิกรไทย / K PLUS), SCB (ไทยพาณิชย์), BBL (Bangkok Bank / กรุงเทพ), KTB (Krungthai / กรุงไทย), BAY (Krungsri / กรุงศรี), TTB (ttb / ทหารไทยธนชาต), GSB (ออมสิน), BAAC (ธ.ก.ส.), UOB, CIMB, LHB, KKP, TISCO, PROMPTPAY (sent to a PromptPay number / e-wallet and no receiving bank is shown), OTHER (a bank not in this list). Read it from the receiver's bank name or bank logo beside the receiver — NOT from the app that issued the slip. Cannot tell → "".
+- "receiverAccount": the receiving account number exactly as printed, masked characters included (e.g. "xxx-x-x1234-x"); "" when none is shown.
 - "ref": the bank's transaction reference — the long "เลขที่อ้างอิง" / "เลขที่รายการ" / "รหัสอ้างอิง" / "Transaction ID" value, exactly as printed. When two are shown, give the LONGER one.
 Unreadable or missing text → "" (amount 0). Never guess.`;
 
@@ -23,7 +25,7 @@ export async function readSlipImage(bytes: ArrayBuffer, mimeType: string): Promi
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) throw new Error("Server is missing GEMINI_API_KEY");
   const ai = new GoogleGenAI({ apiKey });
-  const keys = ["isSlip", "amount", "date", "time", "sender", "senderBank", "receiver", "ref"];
+  const keys = ["isSlip", "amount", "date", "time", "sender", "senderBank", "receiver", "receiverBank", "receiverAccount", "ref"];
   const request = {
     model: "gemini-2.5-flash",
     contents: [{ role: "user", parts: [{ inlineData: { mimeType, data: Buffer.from(bytes).toString("base64") } }, { text: PROMPT }] }],
@@ -39,6 +41,8 @@ export async function readSlipImage(bytes: ArrayBuffer, mimeType: string): Promi
           sender: { type: Type.STRING },
           senderBank: { type: Type.STRING },
           receiver: { type: Type.STRING },
+          receiverBank: { type: Type.STRING },
+          receiverAccount: { type: Type.STRING },
           ref: { type: Type.STRING },
         },
         required: keys,
@@ -57,7 +61,7 @@ export async function readSlipImage(bytes: ArrayBuffer, mimeType: string): Promi
     }
   }
   if (!text) throw new Error("empty AI response");
-  const j = JSON.parse(text) as { isSlip?: boolean; amount?: number; date?: string; time?: string; sender?: string; senderBank?: string; receiver?: string; ref?: string };
+  const j = JSON.parse(text) as { isSlip?: boolean; amount?: number; date?: string; time?: string; sender?: string; senderBank?: string; receiver?: string; receiverBank?: string; receiverAccount?: string; ref?: string };
   const s = (v?: string) => (v ?? "").replace(/\s+/g, " ").trim().slice(0, 80);
   const amount = typeof j.amount === "number" && Number.isFinite(j.amount) && j.amount > 0 && j.amount < 100_000_000 ? Math.round(j.amount * 100) / 100 : 0;
   const date = s(j.date), time = s(j.time);
@@ -70,5 +74,8 @@ export async function readSlipImage(bytes: ArrayBuffer, mimeType: string): Promi
     bank: s(j.senderBank),
     receiver: s(j.receiver),
     ref: s(j.ref).replace(/\s+/g, ""),
+    toBank: /^[A-Z]{2,10}$/.test(s(j.receiverBank).toUpperCase()) ? s(j.receiverBank).toUpperCase() : "",
+    toAcct: s(j.receiverAccount).slice(0, 30),
+    bankRead: true,
   };
 }

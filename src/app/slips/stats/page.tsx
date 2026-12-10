@@ -8,10 +8,11 @@
 // accounting rounds the slips were filed under (same as the closing ledger).
 
 import { useEffect, useMemo, useState } from "react";
-import { addDays, dayShort, dayTh, money } from "@/lib/slips/types";
+import { addDays, bankLabel, dayShort, dayTh, money } from "@/lib/slips/types";
 
-type Row = { day: string; who: string; inAmt: number; inN: number; outAmt: number; outN: number };
-type Data = { from: string; to: string; today: string; rows: Row[] };
+type Row = { day: string; who: string; bank: string; inAmt: number; inN: number; outAmt: number; outN: number };
+type Data = { from: string; to: string; today: string; rows: Row[]; unread: number };
+type By = "who" | "bank";
 type Group = "day" | "week" | "month";
 type Span = "this" | "last" | "m3" | "m6";
 
@@ -29,6 +30,26 @@ export default function SlipStatsPage() {
   const [data, setData] = useState<Data | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [by, setBy] = useState<By>("who");
+  const [tick, setTick] = useState(0);
+  const [reading, setReading] = useState("");
+
+  // older slips were filed before the receiving bank was recorded: read it from their pictures, a few at a time
+  async function readBanks() {
+    if (!data || reading) return;
+    setError("");
+    try {
+      let left = data.unread, stuck = 0;
+      while (left > 0 && stuck < 2) {
+        setReading(`กำลังอ่านธนาคารจากรูปสลิป… เหลือ ${left} ใบ`);
+        const r = await fetch("/api/slips/stats", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ from: data.from, to: data.to }) });
+        const j = await r.json(); if (!r.ok) throw new Error(j.error || "อ่านไม่สำเร็จ");
+        stuck = j.done ? 0 : stuck + 1;
+        left = j.left;
+      }
+    } catch (e) { setError(e instanceof Error ? e.message : String(e)); }
+    setReading(""); setTick((t) => t + 1);
+  }
 
   useEffect(() => {
     let alive = true;
@@ -41,11 +62,14 @@ export default function SlipStatsPage() {
       .catch((e) => { if (alive) setError(e instanceof Error ? e.message : String(e)); })
       .finally(() => { if (alive) setLoading(false); });
     return () => { alive = false; };
-  }, [span]);
+  }, [span, tick]);
 
   const view = useMemo(() => {
     const rows = data?.rows ?? [];
-    const whos = [...new Set(rows.filter((r) => r.inN > 0).map((r) => r.who))];
+    const dim = (r: Row) => (by === "who" ? r.who : bankLabel(r.bank));
+    const sums = new Map<string, number>();
+    for (const r of rows) if (r.inN > 0) sums.set(dim(r), (sums.get(dim(r)) ?? 0) + r.inAmt);
+    const whos = [...sums.entries()].sort((a, b) => b[1] - a[1]).map(([k]) => k);
     const keyOf = (d: string) => (group === "day" ? d : group === "week" ? monday(d) : d.slice(0, 7));
     const map = new Map<string, { key: string; amt: number; n: number; out: number; outN: number; by: Record<string, { amt: number; n: number }> }>();
     for (const r of rows) {
@@ -53,17 +77,17 @@ export default function SlipStatsPage() {
       let g = map.get(k);
       if (!g) { g = { key: k, amt: 0, n: 0, out: 0, outN: 0, by: {} }; map.set(k, g); }
       g.amt += r.inAmt; g.n += r.inN; g.out += r.outAmt; g.outN += r.outN;
-      if (r.inN > 0) { const b = (g.by[r.who] ??= { amt: 0, n: 0 }); b.amt += r.inAmt; b.n += r.inN; }
+      if (r.inN > 0) { const b = (g.by[dim(r)] ??= { amt: 0, n: 0 }); b.amt += r.inAmt; b.n += r.inN; }
     }
     const groups = [...map.values()].filter((g) => g.n > 0 || g.outN > 0).sort((a, b) => b.key.localeCompare(a.key));
     const total = groups.reduce((s, g) => s + g.amt, 0), count = groups.reduce((s, g) => s + g.n, 0);
     const out = groups.reduce((s, g) => s + g.out, 0), outN = groups.reduce((s, g) => s + g.outN, 0);
-    const byWho = whos.map((w) => ({ who: w, amt: rows.filter((r) => r.who === w).reduce((s, r) => s + r.inAmt, 0), n: rows.filter((r) => r.who === w).reduce((s, r) => s + r.inN, 0) }));
+    const byWho = whos.map((w) => ({ who: w, amt: rows.filter((r) => dim(r) === w).reduce((s, r) => s + r.inAmt, 0), n: rows.filter((r) => dim(r) === w).reduce((s, r) => s + r.inN, 0) }));
     const dayTotals = new Map<string, number>();
     for (const r of rows) if (r.inN > 0) dayTotals.set(r.day, (dayTotals.get(r.day) ?? 0) + r.inAmt);
     const best = [...dayTotals.entries()].sort((a, b) => b[1] - a[1])[0];
     return { whos, groups, total, count, out, outN, byWho, days: dayTotals.size, best, max: Math.max(1, ...groups.map((g) => g.amt)) };
-  }, [data, group]);
+  }, [data, group, by]);
 
   const label = (k: string) => {
     if (group === "day") return `${TH_DOW[dow(k)]} ${dayShort(k)}`;
@@ -90,7 +114,16 @@ export default function SlipStatsPage() {
         {([["this", "เดือนนี้"], ["last", "เดือนก่อน"], ["m3", "3 เดือน"], ["m6", "6 เดือน"]] as [Span, string][]).map(([k, t]) => <button key={k} className={chip(span === k)} onClick={() => setSpan(k)}>{t}</button>)}
         <span className="mx-1 w-px self-stretch bg-slate-200" />
         {([["day", "รายวัน"], ["week", "รายสัปดาห์"], ["month", "รายเดือน"]] as [Group, string][]).map(([k, t]) => <button key={k} className={chip(group === k)} onClick={() => setGroup(k)}>{t}</button>)}
+        <span className="mx-1 w-px self-stretch bg-slate-200" />
+        {([["who", "แยกเอเจนต์"], ["bank", "🏦 แยกธนาคารที่รับ"]] as [By, string][]).map(([k, t]) => <button key={k} className={chip(by === k)} onClick={() => setBy(k)}>{t}</button>)}
       </div>
+
+      {data && data.unread > 0 && !loading && (
+        <div className="mt-3 flex flex-wrap items-center gap-2 rounded-2xl bg-amber-50 px-3 py-2 text-sm text-amber-800">
+          <span>{reading || `มีสลิป ${data.unread} ใบที่ลงไว้ก่อนระบบเริ่มจดธนาคารที่รับเงิน`}</span>
+          {!reading && <button className="rounded-full bg-amber-400 px-3 py-1 font-semibold text-white hover:bg-amber-500" onClick={() => void readBanks()}>🔄 อ่านธนาคารจากรูปสลิป</button>}
+        </div>
+      )}
 
       {error && <p className="mt-3 rounded-xl bg-rose-50 px-3 py-2 text-sm text-rose-700">{error}</p>}
       {loading && <p className="mt-3 text-sm text-slate-400">กำลังรวมยอดจากสลิป…</p>}
