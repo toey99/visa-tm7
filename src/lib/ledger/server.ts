@@ -269,7 +269,7 @@ export class ReopenNeedsConfirm extends Error {
 
 export async function updateDay(book: LedgerBook, day: string, patch: { adjustments?: Adjustment[]; note?: string; close?: boolean; reopen?: boolean; force?: boolean; restore?: boolean; overrides?: Record<string, ChargeOverride> }, prices: Prices): Promise<DayEdits> {
   const e = await loadDayEdits(book, day);
-  if (patch.adjustments) e.adjustments = patch.adjustments.filter((a) => a && typeof a.id === "string").map((a) => ({ id: a.id.slice(0, 40), label: String(a.label ?? "").slice(0, 120), amount: Number.isFinite(Number(a.amount)) ? Number(a.amount) : 0 }));
+  if (patch.adjustments) e.adjustments = patch.adjustments.filter((a) => a && typeof a.id === "string").map((a) => ({ id: a.id.slice(0, 40), label: String(a.label ?? "").slice(0, 120), amount: Number.isFinite(Number(a.amount)) ? Number(a.amount) : 0, ...(typeof a.slip === "string" && /^slips\/[A-Z][A-Z0-9_]*\/img\/\d{6}\/[A-Za-z0-9_-]+\.(?:jpg|png|webp)$/.test(a.slip) ? { slip: a.slip } : {}) }));
   if (typeof patch.note === "string") e.note = patch.note.slice(0, 2000);
   if (patch.overrides && typeof patch.overrides === "object") {
     const ov: Record<string, ChargeOverride> = {};

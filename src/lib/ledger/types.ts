@@ -109,7 +109,7 @@ export type LedgerConfig = {
   updatedAt?: string;
 };
 
-export type Adjustment = { id: string; label: string; amount: number };  // + = money in / credit to the agent, − = extra charge
+export type Adjustment = { id: string; label: string; amount: number; slip?: string };   // slip = picture of the transfer slip kept with this line (slips/<BOOK>/img/…)  // + = money in / credit to the agent, − = extra charge
 
 /** Hand-edited part of a day (small JSON, one per day). */
 export type DayEdits = {
