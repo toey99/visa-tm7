@@ -11,7 +11,7 @@
 
 import { forwardRef, useEffect, useMemo, useRef, useState } from "react";
 import ClosingNote from "@/components/ClosingNote";
-import { buildSimpleXlsx, captureNode, downloadBlob, jpegPreview } from "@/lib/today/clientTools";
+import { buildSimpleXlsx, captureNode, downloadBlob, downscaleImage, jpegPreview } from "@/lib/today/clientTools";
 import { chargeKey,
   addDays, bkkToday, buildStatement, closingText, dayShort, dayTh, isLedgerBook, LEDGER_BOOKS, money, PRICE_LABELS, signed, STATEMENT_TEXT, statementTable,
   type Adjustment, type DayLedger, type LedgerBook, type LedgerConfig, type Prices, type Statement,
@@ -110,6 +110,22 @@ export default function LedgerPage() {
     if (amount === null) delete all[key]; else all[key] = { amount, note, was: line ? line.was ?? line.amount : undefined };
     setEditKey("");
     await saveEdits({ overrides: all });
+  }
+  // a transfer with its slip picture: upload the picture, then add the + line that points at it
+  async function addSlip(file: File) {
+    const amount = Number(newAmount.replace(/[^\d.]/g, ""));
+    if (!Number.isFinite(amount) || amount <= 0) { setError("ใส่ยอดเงินโอนในช่องจำนวนก่อน แล้วค่อยเลือกรูปสลิป"); return; }
+    setError(""); setBusy("กำลังแนบสลิป…");
+    try {
+      const fd = new FormData();
+      fd.set("book", BOOK);
+      fd.set("file", new File([await downscaleImage(file, 1400, 0.85)], "slip.jpg", { type: "image/jpeg" }));
+      const r = await fetch("/api/slips/file", { method: "POST", body: fd });
+      const j = await r.json(); if (!r.ok) throw new Error(j.error);
+      const next = [...adjs, { id: Date.now().toString(36), label: newLabel.trim() || (LEDGER_BOOKS[BOOK].lang === "zh" ? "转账 Transfer" : "เงินโอน"), amount, slip: j.path as string }];
+      setAdjs(next); setNewLabel(""); setNewAmount("");
+      await saveEdits({ adjustments: next });
+    } catch (e) { setError(e instanceof Error ? e.message : String(e)); setBusy(""); }
   }
   async function removeAdj(id: string) { const next = adjs.filter((a) => a.id !== id); setAdjs(next); await saveEdits({ adjustments: next }); }
   async function copyText() {
@@ -249,11 +265,14 @@ export default function LedgerPage() {
 
           {/* adjustments */}
           <Card title="✏️ ปรับยอดด้วยมือ" right={adjs.length ? signed(d.adjustTotal) : ""}>
-            {adjs.map((a) => <Row key={a.id} left={<span>{a.label || "ปรับยอด"} <button className="ml-1 text-xs text-rose-500" onClick={() => void removeAdj(a.id)}>ลบ</button></span>} right={signed(a.amount)} />)}
+            {adjs.map((a) => <Row key={a.id} left={<span>{a.slip ? <a href={`/api/slips/file?path=${encodeURIComponent(a.slip)}`} target="_blank" rel="noreferrer" title="เปิดรูปสลิป" className="mr-1">🧾</a> : null}{a.label || "ปรับยอด"}{a.slip ? <a href={`/api/slips/file?path=${encodeURIComponent(a.slip)}`} target="_blank" rel="noreferrer" className="ml-1 text-xs text-sky-600 underline">ดูสลิป</a> : null} <button className="ml-1 text-xs text-rose-500" onClick={() => void removeAdj(a.id)}>ลบ</button></span>} right={signed(a.amount)} />)}
             <div className="mt-2 flex flex-wrap gap-1">
               <input className="inp flex-1" placeholder={LEDGER_BOOKS[BOOK].lang === "zh" ? "รายการ (พิมพ์จีน/อังกฤษ — ขึ้นในใบ 对账单) เช่น 转账 Transfer" : isStatement ? "รายการ เช่น โอนเข้า / ฝากทำเอกสาร" : "รายการ เช่น คืนเงิน / ค่าเอกสาร"} value={newLabel} onChange={(e) => setNewLabel(e.target.value)} />
               <input className="inp w-28" inputMode="numeric" placeholder="+เข้า / −หัก" value={newAmount} onChange={(e) => setNewAmount(e.target.value)} />
               <button className="btn" onClick={() => void addAdj()}>เพิ่ม</button>
+              <label className="btn cursor-pointer bg-emerald-50 text-emerald-800" title="ใส่ยอดเงินโอนก่อน แล้วเลือกรูปสลิป — ระบบเพิ่มบรรทัดเงินเข้าพร้อมรูปให้">📎 เพิ่มพร้อมสลิป
+                <input type="file" accept="image/*" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void addSlip(f); }} />
+              </label>
             </div>
             {(LEDGER_BOOKS[BOOK].quick ?? []).length > 0 && (
               <div className="mt-2 flex flex-wrap gap-1">
@@ -263,7 +282,7 @@ export default function LedgerPage() {
                 ))}
               </div>
             )}
-            <p className="mt-1 text-[11px] text-slate-400">ใส่เลขบวก = เงินเข้า/เครดิตให้{who} · เลขลบ (เช่น -500) = หักเพิ่ม</p>
+            <p className="mt-1 text-[11px] text-slate-400">รับเงินโอน: ใส่ยอด แล้วกด 📎 เพิ่มพร้อมสลิป เพื่อเก็บรูปสลิปไว้กับบรรทัดนั้น · ใส่เลขบวก = เงินเข้า/เครดิตให้{who} · เลขลบ (เช่น -500) = หักเพิ่ม</p>
           </Card>
 
           <Card title="📝 หมายเหตุ">
