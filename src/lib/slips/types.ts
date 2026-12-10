@@ -46,6 +46,21 @@ export const RECEIVE_BANKS: Record<string, string> = {
   KBANK: "กสิกรไทย", SCB: "ไทยพาณิชย์", BBL: "กรุงเทพ", KTB: "กรุงไทย", BAY: "กรุงศรี", TTB: "ทีทีบี", GSB: "ออมสิน", BAAC: "ธ.ก.ส.",
   UOB: "UOB", CIMB: "CIMB", LHB: "LH Bank", KKP: "เกียรตินาคินภัทร", TISCO: "ทิสโก้", PROMPTPAY: "พร้อมเพย์ (ไม่ระบุธนาคาร)", OTHER: "ธนาคารอื่น",
 };
+// The owner's own receiving accounts (set on the statistics page). numbers = full account / PromptPay numbers, digits only.
+// A slip prints the receiving number masked, each bank in its own way ("xxx-x-x2138-x", "x-1384", "084-xxx-5166"),
+// so a slip is matched to an account by the digits it does show.
+export type ReceiveAccount = { id: string; label: string; bank: string; numbers: string[] };
+export function matchAccount(printed: string | undefined, accounts: ReceiveAccount[]): ReceiveAccount | null {
+  const pat = (printed ?? "").toLowerCase().replace(/[^0-9x*]/g, "").replace(/\*/g, "x");
+  const shown = pat.replace(/x/g, "");
+  if (shown.length < 4) return null;
+  const hits = accounts.filter((a) => a.numbers.some((n) => {
+    if (pat.length === n.length) return [...pat].every((c, i) => c === "x" || c === n[i]);
+    const tail = pat.match(/\d+$/)?.[0] ?? "";
+    return tail.length >= 4 && n.endsWith(tail);
+  }));
+  return hits.length === 1 ? hits[0] : null;
+}
 export const bankLabel = (code?: string) => (code ? RECEIVE_BANKS[code] ?? code : "ยังไม่ทราบธนาคาร");
 // closed: round (YYYY-MM-DD) → when it was closed. outSenders / inSenders (two-way books): payer names
 // learnt from slips whose direction was set by hand, so the next slip from that account is filed the same way.
