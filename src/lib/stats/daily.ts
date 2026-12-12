@@ -58,7 +58,10 @@ async function boardRows(ns: "days" | "run", day: string, office: OfficeId): Pro
   const folder = boardFolder(ns, toKey(day), office);
   const m = await loadManifest(ns, toKey(day), office, folder);
   if (!m) return [];
-  const recs = await readRecords(folder, Object.keys(m.entries));
+  return statRowsOf(ns, day, office, await readRecords(folder, Object.keys(m.entries)));
+}
+/** One stat row per record, in the same order as `recs`. */
+export function statRowsOf(ns: "days" | "run", day: string, office: OfficeId, recs: PersonRec[]): StatRow[] {
   const perCar = new Map<string, number>();
   if (ns === "run") for (const p of recs) { if (p.cancelled || p.movedTo) continue; const car = carKey(p.fields); if (car) perCar.set(car, (perCar.get(car) ?? 0) + 1); }
   return recs.map((p: PersonRec): StatRow => {

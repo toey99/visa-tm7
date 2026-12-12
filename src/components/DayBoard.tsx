@@ -37,6 +37,7 @@ import RunDaySheet from "@/components/RunDaySheet";
 import RunCostSheet, { type RunCostRow } from "@/components/RunCostSheet";
 import type { Pricing } from "@/lib/stats/pricing";
 import Tm30BotPanel from "@/components/Tm30BotPanel";
+import { seenKey, seenLabel, useSeenBefore, type Seen } from "@/lib/history/client";
 import { DIRECT_CUSTOMER, MAIN_AGENTS } from "@/lib/today/agents";
 import ExpiryReport, { thDate, zhDate, type ReportRow } from "@/components/ExpiryReport";
 import { OFFICES, OFFICE_IDS, OFFICE_VISA_TYPE, isOfficeId, needsEvisa, type OfficeId } from "@/lib/offices";
@@ -79,6 +80,8 @@ export default function DayBoard({ mode }: { mode: BoardMode }) {
   const officeRef = useRef<OfficeId>(DEFAULTS.office);
   const [people, setPeople] = useState<Person[]>([]);
   const [meta, setMeta] = useState<DayMeta>({ ...DEFAULTS });
+  // 🔁 returning customers: earlier visits on record for the passports on this board
+  const seenMap = useSeenBefore(people.map((p) => p.fields.passportNo), /^\d{2}\/\d{2}\/\d{4}$/.test(meta.date) ? `${meta.date.slice(6)}-${meta.date.slice(3, 5)}-${meta.date.slice(0, 2)}` : "");
   const [loaded, setLoaded] = useState(false);
   // names shown while the day's pictures are still downloading (read-only; the real cards replace it)
   const [preview, setPreview] = useState<{ id: string; order: number; name: string; cn: string; sub: string; arrived: boolean }[]>([]);
@@ -1709,6 +1712,7 @@ export default function DayBoard({ mode }: { mode: BoardMode }) {
         {[...people].reverse().map((p) => (
           <PersonCard
             key={p.id}
+            seen={seenMap[seenKey(p.fields.passportNo)]}
             person={p}
             people={people}
             meta={meta}
@@ -1835,8 +1839,9 @@ const TRANSFER_REASON = "OLD PASSPORT WAS CANCELLED BY THE EMBASSY AND A NEW PAS
 const KIND_LABEL: Record<DocType, string> = { passport: "พาสปอร์ต", stamp: "ตราเข้าเมือง", selfie: "เซลฟี่", tm30: "TM30", other: "อื่น ๆ", oldPassport: "พาสปอร์ตเล่มเก่า", embassy: "หนังสือสถานทูต", police: "บันทึกประจำวัน (ตำรวจ)", tdac: "TDAC ขาเข้า", newPage2: "เล่มใหม่ หน้า 2", evisa: "e-Visa", oldCancel: "เล่มเก่า หน้า Cancel 4–5" };
 
 function PersonCard({
-  person: p, people, meta, onChange, onRemove, onTm7, onTm7Line, lineBusy, onPhoto, onCollect, onBill, onCrop, onUseAsPhoto, onMoveDay, onMoveOffice, onToggleArrived, picked, onTogglePick, onOverstayCalc, onToggleCancelled, clothes, onMoveFile, holidays, busy, mode, needsTm7,
+  seen, person: p, people, meta, onChange, onRemove, onTm7, onTm7Line, lineBusy, onPhoto, onCollect, onBill, onCrop, onUseAsPhoto, onMoveDay, onMoveOffice, onToggleArrived, picked, onTogglePick, onOverstayCalc, onToggleCancelled, clothes, onMoveFile, holidays, busy, mode, needsTm7,
 }: {
+  seen?: Seen;
   person: Person;
   people: Person[];
   meta: DayMeta;
@@ -1953,6 +1958,7 @@ function PersonCard({
             <div className="text-base font-semibold text-slate-900">
               {[f.lastName, f.firstName].filter(Boolean).join(" ") || <span className="text-slate-400">ยังไม่มีชื่อ</span>}
               {f.chineseName && <span className="ml-2 text-slate-600">{f.chineseName}</span>}
+              {seen && <span className="ml-2 rounded bg-violet-100 px-2 py-0.5 text-xs font-bold text-violet-800">{seenLabel(seen)}</span>}
               {f.vip && <span className="ml-2 rounded bg-yellow-300 px-2 py-0.5 text-xs font-extrabold text-yellow-900">👑 VIP +500</span>}
               {!isRun && f.transfer && <span className="ml-2 rounded bg-sky-200 px-2 py-0.5 text-xs font-extrabold text-sky-900">📕 ย้ายเล่ม{f.transferOnly ? " (ไม่ต่อ 30 วัน)" : ""}</span>}
               {isRun && car && <span className="ml-2 rounded px-2 py-0.5 text-xs font-semibold text-white" style={{ background: car.accent }}>🚗 {car.id} {car.plate}{tripTh(f)}</span>}
