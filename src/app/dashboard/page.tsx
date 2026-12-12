@@ -12,6 +12,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { OFFICES, type OfficeId } from "@/lib/offices";
 import type { DaySummary } from "@/lib/stats/daily";
+import RepeatReport from "@/components/RepeatReport";
 import type { Pricing } from "@/lib/stats/pricing";
 import type { Extra } from "@/lib/extras/store";
 import { LEDGER_BOOKS, type DayLedger, type LedgerBook } from "@/lib/ledger/types";
@@ -214,6 +215,7 @@ export default function DashboardPage() {
 
       <ExtrasCard extras={data?.extras ?? []} defaultDay={range.to} onChanged={() => void load()} />
 
+      <RepeatReport />
       <Card title="รายวัน">
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
