@@ -39,6 +39,7 @@ export const SECTIONS: Section[] = [
   ] },
   { id: "tools", icon: "🧰", label: "เครื่องมือ", on: "bg-amber-400 text-white", soft: "bg-amber-50", hover: "hover:bg-amber-50", text: "text-amber-600", pages: [
     { href: "/links", label: "🔗 ลิงก์ส่งลูกค้า" },
+    { href: "/history", label: "🗄 ประวัติลูกค้า" },
     { href: "/expiry", label: "⏰ ใกล้หมดอายุ" },
     { href: "/overstay", label: "เช็ค Overstay" },
   ] },
