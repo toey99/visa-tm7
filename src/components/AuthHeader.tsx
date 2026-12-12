@@ -20,6 +20,7 @@ export const SECTIONS: Section[] = [
     { href: "/today", label: "ต่อวีซ่า (งานวันนี้)" },
     { href: "/field", label: "📱 หน้างาน (มือถือ)" },
     { href: "/visarun", label: "🚗 Visa Run" },
+    { href: "/itinerary", label: "✈️ Itinerary ตั๋ว Visa Run" },
     { href: "/d90", label: "📥 90 วัน" },
     { href: "/todo", label: "📝 งานค้าง" },
   ] },
