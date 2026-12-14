@@ -12,5 +12,6 @@ export const MAIN_AGENTS = [
   "พี่ไก่",
   "Liu",
   "พี่ปิ๊ก",
+  "ฟาง",
 ];
 export const DIRECT_CUSTOMER = "ลูกค้าตรง";
