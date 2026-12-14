@@ -222,6 +222,7 @@ async function draw(target: SummaryTarget, dayKey: string, agent: string, plain:
             </div>
             <div style={{ display: "flex", fontSize: 10, fontWeight: 700, marginTop: 6, color: "#222", textAlign: "center" }}>{[f.lastName, f.firstName].filter(Boolean).join(" ") || " "}</div>
             <div style={{ display: "flex", fontSize: 15, lineHeight: 1.2, color: "#111" }}>{f.chineseName || " "}</div>
+            {f.vip ? (() => { const self = (f.vipPay === "customer" || !String(f.agent ?? "").trim() || String(f.agent).trim() === "ลูกค้าตรง"); return <div style={{ display: "flex", marginTop: 2, padding: "1px 7px", borderRadius: 999, fontSize: 10, fontWeight: 700, backgroundColor: self ? "#d1fae5" : "#fef08a", color: self ? "#065f46" : "#854d0e" }}>{`VIP · ${self ? "ลค.จ่ายเอง" : "บิลเอเจ้น"}`}</div>; })() : null}
             {f.subAgent ? <div style={{ display: "flex", fontSize: 10, color: "#4338ca", fontWeight: 700, marginTop: 2 }}>↳ {f.subAgent}</div> : null}
             <div style={{ display: "flex", marginTop: 5, maxWidth: cardW }}><div style={pill(tag.bg, tag.fg, 11)}>{tag.t}</div></div>
             {f.note ? <div style={{ display: "flex", fontSize: 10, color: "#666", marginTop: 3 }}>📝 {f.note}</div> : null}
