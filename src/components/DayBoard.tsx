@@ -2499,6 +2499,8 @@ const SummarySheet = forwardRef<HTMLDivElement, { people: Person[]; meta: DayMet
                 </div>
                 <div style={{ fontSize: 10, fontWeight: 700, marginTop: 6, color: "#222", letterSpacing: 0.3 }}>{[f.lastName, f.firstName].filter(Boolean).join(" ") || "\u00a0"}</div>
                 <div style={{ fontSize: 15, lineHeight: 1.2, color: "#111" }}>{f.chineseName || "\u00a0"}</div>
+                {/* VIP: who pays the VIP fee — the customer on site, or the agent's bill */}
+                {f.vip && (() => { const self = (f.vipPay === "customer" || !String(f.agent ?? "").trim() || String(f.agent).trim() === "ลูกค้าตรง"); return <div style={{ display: "inline-block", marginTop: 2, padding: "1px 7px", borderRadius: 999, fontSize: 9.5, fontWeight: 800, background: self ? "#d1fae5" : "#fef08a", color: self ? "#065f46" : "#854d0e" }}>👑 VIP · {self ? "ลค.จ่ายเอง" : "บิลเอเจ้น"}</div>; })()}
                 {f.subAgent && <div style={{ fontSize: 10, color: "#4338ca", fontWeight: 700, marginTop: 2 }}>↳ {f.subAgent}</div>}
                 <div style={{ marginTop: 5 }}>
                   {/* long tags (agent name + amount) wrap inside the column instead of spilling over the neighbour */}
