@@ -9,12 +9,12 @@
 
 import { useEffect, useMemo, useState } from "react";
 
-type Row = { day: string; src: "days" | "run" | "job"; office: string; job: string; pp: string; oldPp?: string; name: string; cn: string; nat: string; agent: string; sub: string; collect: number; paid: number; how: string; vip?: boolean; status?: string };
+type Row = { day: string; src: "days" | "run" | "job" | "d90"; office: string; job: string; pp: string; oldPp?: string; name: string; cn: string; nat: string; agent: string; sub: string; collect: number; paid: number; how: string; vip?: boolean; status?: string; until?: string };
 type Data = { rows: Row[]; total: number; days: number; firstDay: string; lastDay: string; more: boolean };
 
 const dayTh = (d: string) => (d ? `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}` : "");
 const money = (n: number) => Math.round(n).toLocaleString("en-US");
-const JOB_TINT: Record<string, string> = { days: "bg-pink-100 text-pink-800", run: "bg-sky-100 text-sky-800", job: "bg-lime-100 text-lime-800" };
+const JOB_TINT: Record<string, string> = { days: "bg-pink-100 text-pink-800", run: "bg-sky-100 text-sky-800", job: "bg-lime-100 text-lime-800", d90: "bg-amber-100 text-amber-800" };
 const HOW: Record<string, string> = { cash: "เงินสด", transfer: "โอน", waiting: "รอโอน", agent: "จ่ายที่เอเจนต์" };
 const STATUS: Record<string, string> = { cancelled: "ยกเลิก", moved: "ย้ายวัน", noshow: "ไม่ได้ติ๊กมา" };
 
@@ -68,7 +68,7 @@ export default function HistoryPage() {
       {data && (
         <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-slate-500">
           <span className="rounded-full bg-violet-50 px-3 py-1 text-violet-700">ในคลัง {money(data.total)} รายการ · {data.days} วัน{data.firstDay ? ` · ${dayTh(data.firstDay)} – ${dayTh(data.lastDay)}` : ""}</span>
-          <button className="rounded-full bg-white px-3 py-1 ring-1 ring-slate-200 hover:bg-slate-50 disabled:opacity-50" disabled={busy} onClick={() => void collect()}>⬇️ เก็บประวัติจากบอร์ดสัปดาห์นี้ตอนนี้</button>
+          <button className="rounded-full bg-white px-3 py-1 ring-1 ring-slate-200 hover:bg-slate-50 disabled:opacity-50" disabled={busy} onClick={() => void collect()}>⬇️ เก็บประวัติจากบอร์ดสัปดาห์นี้ + งาน 90 วัน ตอนนี้</button>
           {note && <span className="text-emerald-600">{note}</span>}
         </div>
       )}
@@ -100,7 +100,7 @@ export default function HistoryPage() {
                         {r.pp !== h.pp && r.pp && <span className="font-mono text-xs text-slate-400">{r.pp}</span>}
                         {r.oldPp && <span className="text-xs text-slate-400">เล่มเก่า {r.oldPp}</span>}
                         <span className="ml-auto text-right text-slate-700">
-                          {r.collect > 0 ? <>เก็บหน้างาน <b>{money(r.collect)}</b>{r.paid > 0 && r.paid !== r.collect ? ` (รับจริง ${money(r.paid)})` : ""}{HOW[r.how] ? ` · ${HOW[r.how]}` : ""}</> : <span className="text-slate-400">ไม่เก็บหน้างาน</span>}
+                          {r.src === "d90" ? <span className="text-slate-500">{r.until ? `ครั้งถัดไป ${dayTh(r.until)}` : "ปิดงานแล้ว"}</span> : r.collect > 0 ? <>เก็บหน้างาน <b>{money(r.collect)}</b>{r.paid > 0 && r.paid !== r.collect ? ` (รับจริง ${money(r.paid)})` : ""}{HOW[r.how] ? ` · ${HOW[r.how]}` : ""}</> : <span className="text-slate-400">ไม่เก็บหน้างาน</span>}
                           {r.status && <span className="ml-2 rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-500">{STATUS[r.status] ?? r.status}</span>}
                         </span>
                       </div>

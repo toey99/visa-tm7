@@ -11,7 +11,10 @@
 import * as blob from "@/lib/blob";
 import { blobFetchUrl, blobGetJson, blobList, blobPut, mapLimit } from "@/lib/blob";
 import { boardFolder, loadManifest, readRecords } from "@/lib/day-server";
+import { peekItemsShared } from "@/lib/d90/store";
+import { bkkDay, buildCases, finishedAt, type D90Item } from "@/lib/d90/types";
 import { jobsInRange } from "@/lib/jobs/store";
+import { LEDGER_BOOKS, defaultPrices, type LedgerBook } from "@/lib/ledger/types";
 import { OFFICES, OFFICE_IDS, type OfficeId } from "@/lib/offices";
 import { loadPricing, priceRow, statRowsOf } from "@/lib/stats/daily";
 import type { Pricing } from "@/lib/stats/pricing";
@@ -19,7 +22,7 @@ import { extensionExpiry, runExpiry } from "@/lib/today/types";
 
 export type HistRow = {
   day: string;              // YYYY-MM-DD the work was done
-  src: "days" | "run" | "job";
+  src: "days" | "run" | "job" | "d90";
   office: string;           // office label ("" when a job has none)
   job: string;              // ต่อ 30 วัน / Visa run / long-stay job type …
   pp: string;               // passport number, upper case, no spaces
@@ -38,7 +41,7 @@ export type HistRow = {
   until?: string;           // YYYY-MM-DD the customer may stay until after this job (when it can be worked out)
   status?: "cancelled" | "moved" | "noshow";
 };
-export type DayHistory = { day: string; rows: HistRow[]; builtAt: string };
+export type DayHistory = { day: string; rows: HistRow[]; builtAt: string; noD90?: boolean };
 
 const path = (day: string) => `history/${day}.json`;
 const toKey = (day: string) => `${day.slice(8, 10)}${day.slice(5, 7)}${day.slice(0, 4)}`;
@@ -87,21 +90,55 @@ async function boardRows(ns: "days" | "run", day: string, office: OfficeId, pric
   return out;
 }
 
+// 90-day reports count on the day the result came back (or the case was closed by hand) — the day they are billed.
+// `until` holds the NEXT report date printed on the new slip.
+const D90_AGENT = (() => { const b = (Object.keys(LEDGER_BOOKS) as LedgerBook[]).find((k) => defaultPrices(k).chargeD90); return b ? LEDGER_BOOKS[b].agent : "อาเต่า"; })();
+const isoDdmm = (s: string) => { const m = s.match(/^(\d{2})\/(\d{2})\/(\d{4})$/); return m ? `${m[3]}-${m[2]}-${m[1]}` : ""; };
+function d90Rows(items: D90Item[], pricing: Pricing, only?: string): HistRow[] {
+  const out: HistRow[] = [];
+  for (const c of buildCases(items).cases) {
+    const fin = finishedAt(c);
+    if (!fin) continue;
+    const day = bkkDay(fin);
+    if (only && day !== only) continue;
+    const pp = normPp(c.passport.passportNo ?? ""), name = (c.passport.name ?? "").toUpperCase();
+    if (!pp && !name) continue;
+    const until = isoDdmm(c.slip?.nextDue ?? "");
+    out.push({ day, src: "d90", office: "", job: "รายงานตัว 90 วัน", pp, name, cn: c.passport.cn ?? "", nat: (c.passport.nationality ?? "").toUpperCase(), agent: D90_AGENT, sub: "", collect: 0, paid: 0, how: "",
+      ...(pricing.sale.d90 ? { sale: pricing.sale.d90, cost: pricing.cost.d90 } : {}), ...(until ? { until } : {}) });
+  }
+  return out;
+}
+
 export async function buildDayHistory(day: string): Promise<DayHistory> {
   const pricing = await loadPricing();
+  const d90 = await peekItemsShared().then((items) => d90Rows(items, pricing, day)).catch(() => null);   // null = inbox unavailable
   const parts = await Promise.all([
     ...OFFICE_IDS.filter((o) => o !== "CHIANG_SAEN").map((o) => boardRows("days", day, o, pricing)),
     ...OFFICE_IDS.map((o) => boardRows("run", day, o, pricing)),
   ]);
-  return { day, rows: parts.flat(), builtAt: new Date().toISOString() };
+  return { day, rows: [...parts.flat(), ...(d90 ?? [])], builtAt: new Date().toISOString(), ...(d90 ? {} : { noD90: true }) };
 }
 
-/** Store the day's lines. An empty result never replaces what is already kept (the boards may have been purged since). */
+/** Every day on which a 90-day report was finished (the inbox keeps about 400 days). */
+export async function d90Days(): Promise<string[]> {
+  const pricing = await loadPricing();
+  return [...new Set(d90Rows(await peekItemsShared(), pricing).map((r) => r.day))].sort();
+}
+
+/** Store the day's lines. What a source can no longer give never erases what is already kept:
+ *  purged boards keep their stored board lines, an unreachable 90-day inbox keeps the stored 90-day lines. */
 export async function snapshotHistory(day: string): Promise<number> {
   const h = await buildDayHistory(day);
-  if (!h.rows.length) return 0;
-  await blobPut(path(day), JSON.stringify(h), "application/json");
-  return h.rows.length;
+  const board = h.rows.filter((r) => r.src !== "d90"), d90 = h.rows.filter((r) => r.src === "d90");
+  let rows = h.rows;
+  if (!board.length || h.noD90) {
+    const old = (await blobGetJson<DayHistory>(path(day)))?.rows ?? [];
+    rows = [...(board.length ? board : old.filter((r) => r.src !== "d90")), ...(h.noD90 ? old.filter((r) => r.src === "d90") : d90)];
+  }
+  if (!rows.length) return 0;
+  await blobPut(path(day), JSON.stringify({ day, rows, builtAt: h.builtAt }), "application/json");
+  return rows.length;
 }
 export const hasHistory = async (day: string) => !!(await blobGetJson<DayHistory>(path(day)));
 
@@ -218,7 +255,7 @@ export async function repeatReport(): Promise<RepeatReport> {
   const due: DueRow[] = [];
   for (const c of cust.values()) {
     const lastRow = c.rows[c.rows.length - 1];
-    if (!lastRow.until || lastRow.src === "job") continue;
+    if (!lastRow.until || lastRow.src === "job" || lastRow.src === "d90") continue;   // a stay that ends — not the next 90-day report date
     const left = Math.round((Date.parse(lastRow.until) - Date.parse(today)) / 86400000);
     if (left <= 10 && left >= -14) due.push({ pp: lastRow.pp, name: lastRow.name, cn: lastRow.cn, agent: lastRow.agent, sub: lastRow.sub, job: lastRow.job, day: lastRow.day, until: lastRow.until, left });
   }

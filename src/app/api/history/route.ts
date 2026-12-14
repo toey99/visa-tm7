@@ -4,7 +4,7 @@
 // POST /api/history { action: "repeat" }  → new vs returning customers, value per customer, who is due back
 // POST /api/history { action: "collect" }    → keep the lines of every board of the last 8 days that is still there → { saved: { day: n } }
 import { NextRequest, NextResponse } from "next/server";
-import { repeatReport, searchHistory, seenBefore, snapshotHistory } from "@/lib/history/store";
+import { d90Days, repeatReport, searchHistory, seenBefore, snapshotHistory } from "@/lib/history/store";
 import { addDays, bkkToday } from "@/lib/stats/daily";
 
 export const runtime = "nodejs";
@@ -18,7 +18,11 @@ export async function POST(req: NextRequest) {
     if (body.action === "collect") {
       const today = bkkToday();
       const saved: Record<string, number> = {};
-      for (let i = 8; i >= 0; i--) { const d = addDays(today, -i); const n = await snapshotHistory(d); if (n) saved[d] = n; }
+      const days = new Set<string>();
+      for (let i = 8; i >= 0; i--) days.add(addDays(today, -i));
+      // 90-day reports stay in their inbox for about a year: every day one was finished on can still be filled in
+      for (const d of await d90Days().catch(() => [])) if (d <= today) days.add(d);
+      for (const d of [...days].sort()) { const n = await snapshotHistory(d); if (n) saved[d] = n; }
       return NextResponse.json({ ok: true, saved }, noStore);
     }
     if (body.action === "seen") {
