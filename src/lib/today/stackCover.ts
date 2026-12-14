@@ -1,0 +1,85 @@
+// ใบปะหน้าปึกเอกสาร — one A4 cover page per stack of ten customers (numbers 01–10, 11–20, …)
+// so the one person at the counter can see at a glance which clip a customer's papers are in,
+// plus a last page listing everyone A–Z with their number and stack.
+// Returns a self-contained HTML document that prints itself when opened.
+
+export type StackPerson = { order: number; name: string; cn: string; agent: string; vip?: boolean };
+
+const TINTS = [
+  { bg: "#fce7f3", edge: "#f472b6", fg: "#9d174d" },   // pink
+  { bg: "#e0f2fe", edge: "#38bdf8", fg: "#075985" },   // sky
+  { bg: "#ecfccb", edge: "#a3e635", fg: "#3f6212" },   // lime
+  { bg: "#fef3c7", edge: "#fbbf24", fg: "#92400e" },   // amber
+  { bg: "#ede9fe", edge: "#a78bfa", fg: "#5b21b6" },   // violet
+  { bg: "#ccfbf1", edge: "#2dd4bf", fg: "#115e59" },   // teal
+];
+const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
+const no = (n: number) => String(n).padStart(2, "0");
+
+export function stackCoverHtml(people: StackPerson[], opts: { date: string; office: string; size?: number }): string {
+  const size = opts.size ?? 10;
+  const list = [...people].sort((a, b) => a.order - b.order);
+  const stacks = new Map<number, StackPerson[]>();
+  for (const p of list) { const k = Math.ceil(p.order / size); stacks.set(k, [...(stacks.get(k) ?? []), p]); }
+  const keys = [...stacks.keys()].sort((a, b) => a - b);
+  const tint = (k: number) => TINTS[(k - 1) % TINTS.length];
+
+  const pages = keys.map((k) => {
+    const t = tint(k), rows = stacks.get(k)!;
+    return `<section class="page">
+      <header style="background:${t.bg};border:3px solid ${t.edge};color:${t.fg}">
+        <div class="big">ปึก ${k}</div>
+        <div class="range">เลข ${no((k - 1) * size + 1)} – ${no(k * size)}</div>
+        <div class="meta">${esc(opts.office)}<br>${esc(opts.date)} · ${rows.length} คน</div>
+      </header>
+      <table>${rows.map((p) => `<tr>
+        <td class="n" style="background:${t.bg};color:${t.fg}">${no(p.order)}</td>
+        <td class="en">${esc(p.name || "(ยังไม่มีชื่อ)")}${p.vip ? ' <span class="vip">VIP</span>' : ""}<div class="ag">${esc(p.agent)}</div></td>
+        <td class="cn">${esc(p.cn)}</td>
+        <td class="tick"></td>
+      </tr>`).join("")}</table>
+      <footer>✔ ช่องขวา = ลูกค้ามาแล้ว / หยิบเอกสารแล้ว</footer>
+    </section>`;
+  });
+
+  const az = [...list].sort((a, b) => a.name.localeCompare(b.name));
+  const index = `<section class="page">
+    <h2>ดัชนีหาเร็ว A–Z · ${esc(opts.office)} · ${esc(opts.date)} · ${list.length} คน</h2>
+    <div class="idx">${az.map((p) => { const k = Math.ceil(p.order / size), t = tint(k); return `<div class="row">
+      <span class="chip" style="background:${t.bg};border-color:${t.edge};color:${t.fg}">ปึก ${k}</span>
+      <span class="in">${no(p.order)}</span><span class="ie">${esc(p.name || "(ยังไม่มีชื่อ)")}</span><span class="ic">${esc(p.cn)}</span></div>`; }).join("")}</div>
+  </section>`;
+
+  return `<!doctype html><html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ใบปะหน้าปึกเอกสาร ${esc(opts.date)}</title>
+<style>
+@page { size: A4 portrait; margin: 10mm; }
+* { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+body { margin: 0; font-family: "Sarabun", "Noto Sans Thai", "PingFang SC", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif; color: #111; }
+.page { page-break-after: always; break-after: page; padding: 2mm; }
+.page:last-child { page-break-after: auto; break-after: auto; }
+header { display: flex; align-items: center; gap: 8mm; border-radius: 5mm; padding: 5mm 8mm; }
+.big { font-size: 26mm; font-weight: 900; line-height: 1; white-space: nowrap; }
+.range { font-size: 13mm; font-weight: 800; white-space: nowrap; }
+.meta { margin-left: auto; text-align: right; font-size: 5mm; font-weight: 700; line-height: 1.35; }
+table { width: 100%; border-collapse: collapse; margin-top: 5mm; }
+td { border: 0.4mm solid #94a3b8; padding: 2.2mm 3mm; height: 20.5mm; vertical-align: middle; }
+td.n { width: 22mm; text-align: center; font-size: 12mm; font-weight: 900; }
+td.en { font-size: 6.6mm; font-weight: 800; letter-spacing: .2mm; }
+td.cn { width: 52mm; font-size: 11mm; font-weight: 700; text-align: center; white-space: nowrap; }
+td.tick { width: 18mm; }
+.ag { font-size: 3.6mm; font-weight: 600; color: #64748b; margin-top: .6mm; letter-spacing: 0; }
+.vip { font-size: 3.6mm; background: #fde047; color: #713f12; border-radius: 1.5mm; padding: .4mm 1.6mm; vertical-align: middle; }
+footer { margin-top: 3mm; font-size: 3.6mm; color: #64748b; }
+h2 { font-size: 6mm; margin: 0 0 4mm; }
+.idx { column-count: 2; column-gap: 8mm; }
+.row { display: flex; align-items: center; gap: 2.5mm; padding: 1.5mm 0; border-bottom: 0.25mm solid #e2e8f0; break-inside: avoid; font-size: 4.4mm; }
+.chip { border: 0.4mm solid; border-radius: 99mm; padding: .3mm 2.4mm; font-weight: 800; font-size: 3.8mm; white-space: nowrap; }
+.in { font-weight: 900; width: 8mm; text-align: right; }
+.ie { font-weight: 700; flex: 1; min-width: 0; }
+.ic { font-size: 5mm; white-space: nowrap; }
+@media screen { body { background: #f1f5f9; } .page { background: #fff; width: 210mm; min-height: 290mm; margin: 6mm auto; padding: 10mm; box-shadow: 0 2px 10px rgba(0,0,0,.12); } }
+</style></head><body>${pages.join("")}${index}
+<script>window.addEventListener("load", function () { setTimeout(function () { window.print(); }, 400); });</script>
+</body></html>`;
+}

@@ -37,6 +37,7 @@ import RunDaySheet from "@/components/RunDaySheet";
 import RunCostSheet, { type RunCostRow } from "@/components/RunCostSheet";
 import type { Pricing } from "@/lib/stats/pricing";
 import Tm30BotPanel from "@/components/Tm30BotPanel";
+import { stackCoverHtml } from "@/lib/today/stackCover";
 import { seenKey, seenLabel, useSeenBefore, type Seen } from "@/lib/history/client";
 import { DIRECT_CUSTOMER, MAIN_AGENTS } from "@/lib/today/agents";
 import ExpiryReport, { thDate, zhDate, type ReportRow } from "@/components/ExpiryReport";
@@ -1159,6 +1160,15 @@ export default function DayBoard({ mode }: { mode: BoardMode }) {
     for (const p of active) { const k = p.fields.agent || "(ไม่ระบุ)"; m.set(k, [...(m.get(k) ?? []), p]); }
     return [...m.entries()];
   })();
+  // ใบปะหน้าปึกเอกสาร: one page per ten customers (by card number) + an A–Z index — opens ready to print
+  function printStackCovers() {
+    const html = stackCoverHtml(
+      active.map((p) => ({ order: p.order, name: [p.fields.lastName, p.fields.firstName].filter(Boolean).join(" ").toUpperCase(), cn: p.fields.chineseName ?? "", agent: [p.fields.agent, p.fields.subAgent].filter(Boolean).join(" ↳ "), vip: !!p.fields.vip })),
+      { date: meta.date, office: OFFICES[meta.office].label },
+    );
+    window.open(URL.createObjectURL(new Blob([html], { type: "text/html;charset=utf-8" })), "_blank");
+  }
+
   async function agentExcel() {
     try { downloadBlob(await buildAgentExcel(active, meta.date, OFFICES[meta.office].label), `agents_${meta.date.replace(/\//g, "")}_${meta.jobType}.xlsx`); }
     catch (e) { setError(e instanceof Error ? e.message : String(e)); }
@@ -1527,6 +1537,7 @@ export default function DayBoard({ mode }: { mode: BoardMode }) {
           {isRun && <button onClick={() => sendCarCardsToLine("driver")} disabled={working || !!lineBusy || !people.length} className={btnCls} title="บอทโพสต์การ์ดคนขับทุกคันเข้ากลุ่ม LINE ของวีซ่ารัน → forward ให้คนขับได้เลย">📲 การ์ดคนขับ → LINE</button>}
           {isRun && <button onClick={() => sendCarCardsToLine("customer")} disabled={working || !!lineBusy || !people.length} className={btnCls} title="บอทโพสต์การ์ดลูกค้าทุกคันเข้ากลุ่ม LINE ของวีซ่ารัน → forward ให้ลูกค้า/เอเจนซี่">📲 การ์ดลูกค้า → LINE</button>}
           <button onClick={downloadExpiryReport} disabled={working || !reportPeople.length} className={btnCls} title="รูปสรุปชื่อ/พาสปอร์ต/วันเข้า/วันหมดอายุ ของคนที่ติ๊ก 📅 — ส่งกลับโรงงาน/เอเจนซี่ตอนเย็น">📅 สรุปหมดอายุ ({reportPeople.length})</button>
+          {!isRun && <button onClick={printStackCovers} disabled={!active.length} className={btnCls} title="แบ่งเอกสารเป็นปึกละ 10 คนตามเลขการ์ด (01–10, 11–20, …) — ใบปะหน้าบอกว่าแต่ละปึกมีใคร ชื่ออังกฤษ/จีน + ดัชนี A–Z หน้าสุดท้าย">🗂 ใบปะหน้าปึก (ทีละ 10)</button>}
           <button onClick={photosAll} disabled={working || !people.length} className={btnPrimaryCls}>✦ ทำรูปพื้นขาวทุกคน</button>
           <button onClick={downloadPhotoSheet} disabled={working || !people.some((p) => p.photo)} className={btnCls}>⬇ แผ่น A4 รูป (PDF)</button>
           <button onClick={downloadSummary} disabled={working || !people.length} className={btnPrimaryCls}>⬇ Summary (PNG){summaryAgent ? ` · ${summaryAgent}` : ""}</button>
