@@ -39,6 +39,7 @@ import type { Pricing } from "@/lib/stats/pricing";
 import Tm30BotPanel from "@/components/Tm30BotPanel";
 import { FestiveStrip } from "@/components/Festive";
 import { stackCoverHtml } from "@/lib/today/stackCover";
+import { collectSheetHtml, type CollectLine } from "@/lib/today/collectSheet";
 import { seenKey, seenLabel, useSeenBefore, type Seen } from "@/lib/history/client";
 import { DIRECT_CUSTOMER, MAIN_AGENTS } from "@/lib/today/agents";
 import ExpiryReport, { thDate, zhDate, type ReportRow } from "@/components/ExpiryReport";
@@ -1170,6 +1171,38 @@ export default function DayBoard({ mode }: { mode: BoardMode }) {
     window.open(URL.createObjectURL(new Blob([html], { type: "text/html;charset=utf-8" })), "_blank");
   }
 
+  // ใบเก็บเงินหน้างาน: what to take from each customer — service money, VIP (customer / agent's bill), overstay fine (customer / agent's bill)
+  function printCollectSheet() {
+    const groups = payGroups(people);
+    const VIP_FEE = 500;
+    const HOW: Record<string, string> = { cash: "เงินสด", transfer: "โอน" };
+    const lines: CollectLine[] = active.map((p) => {
+      const f = p.fields;
+      const direct = !String(f.agent ?? "").trim() || f.agent === DIRECT_CUSTOMER;
+      const collecting = f.pay === "collect";
+      const amount = collecting ? Number(f.amount) || 0 : 0;
+      const extra = collecting ? extraOf(f) : 0;
+      const baseNote = collecting ? (extra > 0 ? `รวมฝากเก็บ ${extra.toLocaleString()}${f.extraNote ? ` (${f.extraNote})` : ""}` : "เก็บจากลูกค้า")
+        : f.pay === "hold" ? "HOLD พาส รอโอน" : f.pay === "paid" ? "จ่ายแล้ว ไม่เก็บ" : direct ? "ไม่เก็บ" : "บิลเอเจ้น ไม่เก็บ";
+      // VIP: the customer pays it himself → already inside the amount when we collect, otherwise taken on its own
+      const vipSelf = !!f.vip && (f.vipPay === "customer" || direct);
+      const vip = !f.vip ? null : vipSelf ? (collecting ? { collect: 0, note: "ลค.จ่ายเอง · รวมในค่าบริการแล้ว" } : { collect: VIP_FEE, note: "ลค.จ่ายเอง" }) : { collect: 0, note: "บิลเอเจ้น ไม่เก็บ" };
+      const ov = overstayInfo(f.arrivalDate, f.admittedUntil, f.visaType, meta.date, holidays, true);
+      const fineAmt = ov?.fine ?? 0;
+      const fine = fineAmt <= 0 ? null : f.finePay === "agent" && !direct ? { collect: 0, note: `${ov!.days} วัน ${fineAmt.toLocaleString()} · บิลเอเจ้น` } : { collect: fineAmt, note: `${ov!.days} วัน · ลค.จ่ายเอง` };
+      const received = f.paidHow === "cash" || f.paidHow === "transfer";
+      return {
+        order: p.order, name: [f.lastName, f.firstName].filter(Boolean).join(" ").toUpperCase(), cn: f.chineseName ?? "", agent: [f.agent, f.subAgent].filter(Boolean).join(" ↳ "),
+        base: amount, baseNote, vip: vip && vip.collect === 0 && vipSelf && collecting ? { collect: 0, note: "ลค.จ่ายเอง · รวมแล้ว" } : vip, fine,
+        total: amount + (vip?.collect ?? 0) + (fine?.collect ?? 0),
+        got: received ? Number(f.paidAmount || f.amount) || 0 : 0, gotHow: received ? HOW[f.paidHow] ?? "" : "",
+        group: groups.of.get(p.id)?.letter ?? "", hold: f.pay === "hold",
+      };
+    });
+    const html = collectSheetHtml(lines, { date: meta.date, office: OFFICES[meta.office].label });
+    window.open(URL.createObjectURL(new Blob([html], { type: "text/html;charset=utf-8" })), "_blank");
+  }
+
   async function agentExcel() {
     try { downloadBlob(await buildAgentExcel(active, meta.date, OFFICES[meta.office].label), `agents_${meta.date.replace(/\//g, "")}_${meta.jobType}.xlsx`); }
     catch (e) { setError(e instanceof Error ? e.message : String(e)); }
@@ -1538,6 +1571,7 @@ export default function DayBoard({ mode }: { mode: BoardMode }) {
           {isRun && <button onClick={() => sendCarCardsToLine("driver")} disabled={working || !!lineBusy || !people.length} className={btnCls} title="บอทโพสต์การ์ดคนขับทุกคันเข้ากลุ่ม LINE ของวีซ่ารัน → forward ให้คนขับได้เลย">📲 การ์ดคนขับ → LINE</button>}
           {isRun && <button onClick={() => sendCarCardsToLine("customer")} disabled={working || !!lineBusy || !people.length} className={btnCls} title="บอทโพสต์การ์ดลูกค้าทุกคันเข้ากลุ่ม LINE ของวีซ่ารัน → forward ให้ลูกค้า/เอเจนซี่">📲 การ์ดลูกค้า → LINE</button>}
           <button onClick={downloadExpiryReport} disabled={working || !reportPeople.length} className={btnCls} title="รูปสรุปชื่อ/พาสปอร์ต/วันเข้า/วันหมดอายุ ของคนที่ติ๊ก 📅 — ส่งกลับโรงงาน/เอเจนซี่ตอนเย็น">📅 สรุปหมดอายุ ({reportPeople.length})</button>
+          {!isRun && <button onClick={printCollectSheet} disabled={!active.length} className={btnCls} title="ใบพิมพ์สำหรับพนักงานหน้างาน: แต่ละคนต้องเก็บเท่าไร · VIP / ค่าปรับ ลูกค้าจ่ายหรือบิลเอเจ้น · มีช่องเขียนยอดรับจริง">🧾 ใบเก็บเงิน (พิมพ์)</button>}
           {!isRun && <button onClick={printStackCovers} disabled={!active.length} className={btnCls} title="แบ่งเอกสารเป็นปึกละ 10 คนตามเลขการ์ด (01–10, 11–20, …) — ใบปะหน้าบอกว่าแต่ละปึกมีใคร ชื่ออังกฤษ/จีน + ดัชนี A–Z หน้าสุดท้าย">🗂 ใบปะหน้าปึก (ทีละ 10)</button>}
           <button onClick={photosAll} disabled={working || !people.length} className={btnPrimaryCls}>✦ ทำรูปพื้นขาวทุกคน</button>
           <button onClick={downloadPhotoSheet} disabled={working || !people.some((p) => p.photo)} className={btnCls}>⬇ แผ่น A4 รูป (PDF)</button>
@@ -2030,7 +2064,13 @@ function PersonCard({
         <div className="mt-3 flex flex-wrap gap-2 text-xs">
           {fine > 0 && (
             <span className="rounded-lg border border-red-300 bg-red-50 px-2.5 py-1 font-semibold text-red-800">
-              ⚠ OVERSTAY {overstayDays} วัน — ค่าปรับ {fine.toLocaleString()} บาท (อยู่ได้ถึง {ov?.until}{ov?.source === "visa" ? " คำนวณจากประเภทวีซ่า" : " ตามตราน้ำเงิน"}) แจ้งลูกค้าและเก็บเพิ่ม
+              ⚠ OVERSTAY {overstayDays} วัน — ค่าปรับ {fine.toLocaleString()} บาท (อยู่ได้ถึง {ov?.until}{ov?.source === "visa" ? " คำนวณจากประเภทวีซ่า" : " ตามตราน้ำเงิน"}) {f.finePay === "agent" ? "ลงบิลเอเย่นต์" : "แจ้งลูกค้าและเก็บเพิ่ม"}
+            </span>
+          )}
+          {fine > 0 && !isRun && (
+            <span className="inline-flex overflow-hidden rounded-lg border border-red-300 text-xs font-semibold" title="ค่าปรับ overstay เก็บจากใคร — ขึ้นในใบเก็บเงิน (พิมพ์) ให้พนักงานหน้างานรู้">
+              <button type="button" onClick={() => set("finePay", "customer")} className={f.finePay === "agent" ? "bg-white px-2 py-1.5 text-slate-500" : "bg-emerald-300 px-2 py-1.5 text-emerald-950"}>ค่าปรับ ลูกค้าจ่ายเอง</button>
+              <button type="button" onClick={() => set("finePay", "agent")} className={f.finePay === "agent" ? "bg-yellow-300 px-2 py-1.5 text-yellow-950" : "bg-white px-2 py-1.5 text-slate-500"}>ค่าปรับ ลงบิลเอเย่นต์</button>
             </span>
           )}
           {ov?.graceUntil && ov.days === 0 && (ov.lateDays ?? 0) > 0 && (
