@@ -79,6 +79,7 @@ export type PersonFields = {
   arrFlight?: string;           // lost form: flight of the last entry (from the TDAC)
   lastPort?: string;            // lost form: last port before Thailand
   vip: boolean;                 // VIP lane at the office (customer pays +500) → 👑 on the card and the summary
+  finePay?: "agent" | "customer"; // who pays the overstay fine at the counter: unset/"customer" = collect it from the customer; "agent" = on the agent's bill (shown on the printed collection sheet)
   vipPay?: "agent" | "customer"; // who pays the VIP +500: unset/"agent" = on the agent's bill; "customer" = the customer paid us directly → not billed to the agent
   overstay: boolean;            // passport shows an overstay (ticked by hand from the stamps) → 🐢 on the driver card; fine 2,000 + 500/day
   overstayDays: string;         // days over, typed by hand (shown after the 🐢)
