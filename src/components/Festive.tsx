@@ -61,11 +61,10 @@ export function FestiveStrip({ h = 36, mb = 10, force = false }: { h?: number; m
   return (
     <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", height: h, marginBottom: mb, padding: `0 ${Math.round(h * 0.3)}px`, borderRadius: h / 2, backgroundColor: "rgba(255,255,255,0.72)", position: "relative", boxSizing: "border-box" }}>
       <div style={{ display: "flex", alignItems: "center", gap: Math.round(h * 0.12) }}><Tree s={s} /><Snowman s={s} /><Flake s={f} /></div>
-      <div style={{ display: "flex", alignItems: "center", gap: Math.round(h * 0.2), fontSize: Math.round(h * 0.42), fontWeight: 800, letterSpacing: 0.4, lineHeight: 1 }}>
-        <Flake s={f} />
-        <span style={{ color: "#dc2626" }}>Merry Christmas</span>
-        <span style={{ color: "#16a34a" }}>{`& Happy New Year ${nextYear()}`}</span>
-        <Flake s={f} />
+      {/* Chinese first — most agents and customers read Chinese */}
+      <div style={{ display: "flex", alignItems: "center", gap: Math.round(h * 0.28), fontSize: Math.round(h * 0.38), fontWeight: 800, letterSpacing: 0.3, lineHeight: 1, whiteSpace: "nowrap" }}>
+        <span style={{ color: "#dc2626" }}>圣诞快乐 Merry Christmas</span>
+        <span style={{ color: "#16a34a" }}>{`新年快乐 Happy New Year ${nextYear()}`}</span>
       </div>
       <div style={{ display: "flex", alignItems: "center", gap: Math.round(h * 0.12) }}><Flake s={f} /><SantaHat s={s} /><Gift s={s} /><Tree s={s} /></div>
     </div>
