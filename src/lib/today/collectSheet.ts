@@ -4,7 +4,7 @@
 // Returns a self-contained HTML document that prints itself when opened.
 
 export type CollectLine = {
-  order: number; name: string; cn: string; agent: string;
+  order: number; name: string; cn: string; agent: string; main: string;
   /** service money on the card */
   base: number; baseNote: string;          // note = "ไม่เก็บ · บิลเอเจ้น" / "จ่ายแล้ว" / "HOLD พาส รอโอน" / extra-money note …
   vip: null | { collect: number; note: string };
@@ -28,7 +28,7 @@ export function collectSheetHtml(lines: CollectLine[], opts: { date: string; off
   const cell = (x: CollectLine["vip"], none: string) => x
     ? (x.collect > 0 ? `<b class="plus">+${m(x.collect)}</b><div class="who cust">${esc(x.note)}</div>` : `<div class="who ${x.note.startsWith("ลค.") ? "cust" : "agent"}">${esc(x.note)}</div>`)
     : `<span class="dim">${none}</span>`;
-  const body = rows.map((r) => `<tr class="${r.total > 0 ? "" : "quiet"}">
+  const line = (r: CollectLine) => `<tr class="${r.total > 0 ? "" : "quiet"}">
     <td class="n">${no(r.order)}</td>
     <td class="nm"><div class="en">${esc(r.name || "(ยังไม่มีชื่อ)")}</div><div class="cn">${esc(r.cn)}</div></td>
     <td class="ag">${esc(r.agent)}${r.group ? `<div class="grp">กลุ่ม ${esc(r.group)} · เก็บรวมก้อน</div>` : ""}</td>
@@ -37,7 +37,15 @@ export function collectSheetHtml(lines: CollectLine[], opts: { date: string; off
     <td class="c">${cell(r.fine, "–")}</td>
     <td class="tot">${r.total > 0 ? m(r.total) : `<span class="zero">ไม่เก็บ</span>`}${r.got > 0 ? `<div class="got">รับแล้ว ${m(r.got)}${r.gotHow ? ` · ${esc(r.gotHow)}` : ""}</div>` : ""}</td>
     <td class="rcv">${r.total > 0 ? `<div class="line"></div><div class="how">☐ เงินสด&nbsp;&nbsp;☐ โอน</div>` : ""}</td>
-  </tr>`).join("");
+  </tr>`;
+  // one block per main agent (biggest first), card-number order inside
+  const byAgent = new Map<string, CollectLine[]>();
+  for (const r of rows) { const k = r.main || "ลูกค้าตรง"; byAgent.set(k, [...(byAgent.get(k) ?? []), r]); }
+  const TINT = ["#fce7f3", "#e0f2fe", "#ecfccb", "#fef3c7", "#ede9fe", "#ccfbf1"];
+  const body = [...byAgent.entries()].sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0])).map(([agent, rs], i) => {
+    const take = rs.filter((r) => r.total > 0), sub = take.reduce((t, r) => t + r.total, 0);
+    return `<tr class="agent"><td colspan="8" style="background:${TINT[i % TINT.length]}"><span class="an">${esc(agent)}</span> ${rs.length} คน<span class="as">${take.length ? `ต้องเก็บ ${take.length} คน · <b>${m(sub)}</b> บาท` : "ไม่ต้องเก็บจากลูกค้า"}</span></td></tr>${rs.map(line).join("")}`;
+  }).join("");
 
   return `<!doctype html><html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>ใบเก็บเงินหน้างาน ${esc(opts.date)}</title>
@@ -76,6 +84,9 @@ td.rcv { width: 27mm; }
 .zero { font-size: 3.6mm; font-weight: 700; color: #64748b; }
 .got { font-size: 3mm; font-weight: 700; color: #166534; }
 .grp { color: #be185d; font-weight: 800; font-size: 3mm; }
+tr.agent td { padding: 1.8mm 2.5mm; font-size: 3.8mm; font-weight: 700; color: #334155; border-top: 0.7mm solid #475569; }
+tr.agent .an { font-size: 5.6mm; font-weight: 900; color: #0f172a; margin-right: 2mm; }
+tr.agent .as { float: right; } tr.agent .as b { font-size: 5mm; color: #be123c; }
 tr.quiet td { color: #64748b; } tr.quiet td.tot { background: #f8fafc; }
 .end { display: flex; gap: 6mm; margin-top: 5mm; font-size: 4mm; font-weight: 700; break-inside: avoid; }
 .end div { flex: 1; border: 0.4mm solid #94a3b8; border-radius: 3mm; padding: 2.5mm 3mm 9mm; }
@@ -88,7 +99,7 @@ tr.quiet td { color: #64748b; } tr.quiet td.tot { background: #f8fafc; }
 </header>
 <div class="key">วิธีอ่าน: <span class="cust">เขียว = เก็บจากลูกค้า</span><span class="agent">เหลือง = บิลเอเจ้น ไม่ต้องเก็บ</span><span class="hold">ม่วง = HOLD พาส รอเอเจ้นยืนยัน</span> ช่อง <b style="color:#be123c">รวมเก็บ</b> คือยอดที่ต้องได้จากลูกค้าคนนั้น</div>
 <table>
-  <thead><tr><th>เลข</th><th>ชื่อ</th><th>เอเจ้น</th><th>ค่าบริการ</th><th>👑 VIP</th><th>ค่าปรับ overstay</th><th>รวมเก็บ</th><th>รับจริง</th></tr></thead>
+  <thead><tr><th>เลข</th><th>ชื่อ</th><th>เอเจ้นย่อย</th><th>ค่าบริการ</th><th>👑 VIP</th><th>ค่าปรับ overstay</th><th>รวมเก็บ</th><th>รับจริง</th></tr></thead>
   <tbody>${body}</tbody>
 </table>
 <div class="end"><div>เงินสดรวม</div><div>เงินโอนรวม</div><div>ผู้เก็บเงิน / ลงชื่อ</div></div>
