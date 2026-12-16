@@ -15,6 +15,7 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import type { CSSProperties } from "react";
 import { ImageResponse } from "next/og";
+import { FestiveStrip, isFestive } from "@/components/Festive";
 import { blobGetByPath } from "@/lib/blob";
 import { boardFolder, loadManifest, readRecords, type PersonRec } from "@/lib/day-server";
 import { OFFICES, type OfficeId } from "@/lib/offices";
@@ -171,12 +172,13 @@ async function draw(target: SummaryTarget, dayKey: string, agent: string, plain:
 
   // the sheet grows with its rows; satori needs a fixed height, so estimate it
   const rows = Math.max(1, Math.ceil(shown.length / cols));
-  const height = 22 + 70 + 12 + 32 + rows * 218 + 14 + 12 + 70 + 22 + (grouping.groups.length ? 12 + Math.ceil(grouping.groups.length / 2) * 32 : 0);   // 218 = card 196 + row gap 22; + the group legend
+  const height = 22 + 70 + 12 + 32 + rows * 218 + 14 + 12 + 70 + 22 + (grouping.groups.length ? 12 + Math.ceil(grouping.groups.length / 2) * 32 : 0) + (isFestive() ? 46 : 0);   // 218 = card 196 + row gap 22; + the group legend
 
   const element = (
     <div style={{ display: "flex", flexDirection: "column", width: sheetW, height, padding: 22, backgroundColor: firstColor(o.summaryBg), backgroundImage: plain ? undefined : tidyGradient(o.summaryBg), fontFamily: font, position: "relative" }}>
       <div style={{ position: "absolute", right: -60, top: -60, width: 220, height: 220, borderRadius: 110, background: accent, opacity: 0.08, display: "flex" }} />
       <div style={{ position: "absolute", left: -40, bottom: -70, width: 180, height: 180, borderRadius: 90, background: accent, opacity: 0.06, display: "flex" }} />
+      {plain ? null : <FestiveStrip />}
 
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", background: accent, color: "#fff", borderRadius: 14, padding: "12px 18px" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 12 }}>

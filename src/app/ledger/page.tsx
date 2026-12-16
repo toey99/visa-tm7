@@ -10,6 +10,7 @@
 // push the closing text to the agent's LINE group.
 
 import { forwardRef, useEffect, useMemo, useRef, useState } from "react";
+import { FestiveStrip } from "@/components/Festive";
 import ClosingNote from "@/components/ClosingNote";
 import { buildSimpleXlsx, captureNode, downloadBlob, downscaleImage, jpegPreview } from "@/lib/today/clientTools";
 import { chargeKey,
@@ -389,6 +390,7 @@ const StatementSheet = forwardRef<HTMLDivElement, { agent: string; s: Statement 
   );
   return (
     <div ref={ref} style={{ width: 720, padding: 18, background: "linear-gradient(135deg,#e0f2fe,#fdf2f8 55%,#fef9c3)", fontFamily: font, boxSizing: "border-box", color: "#0f172a" }}>
+      <FestiveStrip />
       <div style={{ background: "#0ea5e9", color: "#fff", borderRadius: 14, padding: "12px 16px", display: "flex", justifyContent: "space-between", alignItems: "center", boxShadow: "0 4px 14px rgba(14,165,233,.3)" }}>
         <div>
           <div style={{ fontSize: 25, fontWeight: 900, lineHeight: 1.15 }}>{T.title}</div>

@@ -12,6 +12,7 @@ import { useMemo, useRef, useState } from "react";
 import { jobPhotoUrl, type Job } from "@/lib/jobs/store";
 import { captureNode, chatJpeg, downloadBlob } from "@/lib/today/clientTools";
 
+import { FestiveStrip } from "@/components/Festive";
 const FONT = "system-ui, 'Noto Sans Thai', 'Noto Sans SC', 'Segoe UI Emoji', 'Apple Color Emoji', sans-serif";
 const MONO = "'Courier New', ui-monospace, monospace";
 // pastel lime — no office board or agent sheet uses it
@@ -83,6 +84,7 @@ export default function JobSummary({ jobs, month, onClose }: { jobs: Job[]; mont
   const sheet = (
     <div style={{ width: 900, padding: 20, background: "linear-gradient(135deg,#f7fee7 0%,#ecfccb 55%,#fef9c3 100%)", fontFamily: FONT, position: "relative", overflow: "hidden", boxSizing: "border-box" }}>
       <div style={{ position: "absolute", right: -80, top: -80, width: 260, height: 260, borderRadius: "50%", background: ACCENT, opacity: 0.07 }} />
+      <FestiveStrip />
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", background: HEAD, color: INK, borderRadius: 16, padding: "14px 20px", boxShadow: "0 4px 14px rgba(0,0,0,.12)", position: "relative" }}>
         <div>
           <div style={{ fontSize: 24, fontWeight: 800, lineHeight: 1.1 }}>🗂 LONG STAY VISA<span style={{ marginLeft: 10, fontSize: 15, fontWeight: 700, background: "rgba(255,255,255,.6)", borderRadius: 999, padding: "3px 12px", verticalAlign: "middle" }}>🏢 {agent}</span></div>

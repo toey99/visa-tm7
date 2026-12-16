@@ -17,6 +17,7 @@ import type { DayMeta, Person } from "@/lib/today/types";
 import { cropPassportPhoto } from "@/lib/today/photoTools";
 
 const TH_MONTHS = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
+import { FestiveStrip } from "@/components/Festive";
 const FONT = "system-ui, 'Noto Sans Thai', 'Noto Sans SC', 'Segoe UI Emoji', 'Apple Color Emoji', sans-serif";
 const PANEL: React.CSSProperties = { background: "rgba(255,255,255,.92)", borderRadius: 16, boxShadow: "0 2px 10px rgba(0,0,0,.06)" };
 const ZH_NUM = ["", "1", "2", "3", "4"];
@@ -77,6 +78,7 @@ const CarCard = forwardRef<HTMLDivElement, { car: Car; people: Person[]; meta: D
     <div ref={ref} style={{ width: 1000, padding: 22, background: "linear-gradient(135deg,#eef2ff 0%,#f8fafc 45%,#e2e8f0 100%)", fontFamily: FONT, position: "relative", overflow: "hidden", boxSizing: "border-box" }}>
       <div style={{ position: "absolute", right: -90, top: -90, width: 300, height: 300, borderRadius: "50%", background: accent, opacity: 0.08 }} />
       <div style={{ position: "absolute", left: -70, bottom: -110, width: 260, height: 260, borderRadius: "50%", background: accent, opacity: 0.07 }} />
+      {variant !== "driver" && <FestiveStrip h={44} mb={14} />}
 
       {/* header band */}
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", background: accent, color: "#fff", borderRadius: 16, padding: "12px 20px", boxShadow: "0 4px 14px rgba(0,0,0,.18)", position: "relative" }}>

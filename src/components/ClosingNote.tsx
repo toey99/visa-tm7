@@ -7,6 +7,7 @@
 // purple paper when the agent has to transfer more (balance < 0) — the same
 // colour code as the hand-written notes. Captured with captureNode → PNG.
 
+import { FestiveStrip } from "@/components/Festive";
 import { forwardRef } from "react";
 
 type Props = { text: string; negative: boolean };
@@ -34,6 +35,8 @@ const ClosingNote = forwardRef<HTMLDivElement, Props>(function ClosingNote({ tex
         wordBreak: "break-word",
       }}
     >
+      {/* one ruled line tall, so the lines below stay on the rules */}
+      <FestiveStrip h={LH - 6} mb={6} />
       {lines.map((l, i) => (
         <div key={i} style={{ minHeight: LH, whiteSpace: "pre-wrap" }}>{l || " "}</div>
       ))}
