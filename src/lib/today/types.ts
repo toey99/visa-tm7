@@ -289,13 +289,14 @@ export function effectiveAdmittedUntil(arrivalDate: string, admittedUntil: strin
 export const DEFAULT_HOLIDAYS = [
   "01/01/2026", "02/01/2026", "03/03/2026", "06/04/2026", "13/04/2026", "14/04/2026", "15/04/2026",
   "04/05/2026", "01/06/2026", "03/06/2026", "28/07/2026", "29/07/2026", "30/07/2026", "12/08/2026",
-  "13/10/2026", "23/10/2026", "07/12/2026", "10/12/2026", "31/12/2026",
+  "13/10/2026", "23/10/2026", "07/12/2026", "10/12/2026", "16/12/2026", "31/12/2026",   // 16/12/2026 = special public holiday
 ];
 const HOLIDAY_KEY = "tm7-holidays";
 export function loadHolidays(): string[] {
   try {
     const raw = localStorage.getItem(HOLIDAY_KEY);
-    if (raw) return raw.split(/\r?\n|,/).map((x) => x.trim()).filter(Boolean);
+    // a list saved on this device still gets holidays added to the built-in list later (e.g. a special holiday announced mid-year)
+    if (raw) return [...new Set([...raw.split(/\r?\n|,/).map((x) => x.trim()).filter(Boolean), ...DEFAULT_HOLIDAYS])];
   } catch {}
   return [...DEFAULT_HOLIDAYS];
 }
