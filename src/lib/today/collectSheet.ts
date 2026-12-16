@@ -99,7 +99,7 @@ tr.quiet td { color: #64748b; } tr.quiet td.tot { background: #f8fafc; }
 </header>
 <div class="key">วิธีอ่าน: <span class="cust">เขียว = เก็บจากลูกค้า</span><span class="agent">เหลือง = บิลเอเจ้น ไม่ต้องเก็บ</span><span class="hold">ม่วง = HOLD พาส รอเอเจ้นยืนยัน</span> ช่อง <b style="color:#be123c">รวมเก็บ</b> คือยอดที่ต้องได้จากลูกค้าคนนั้น</div>
 <table>
-  <thead><tr><th>เลข</th><th>ชื่อ</th><th>เอเจ้นย่อย</th><th>ค่าบริการ</th><th>👑 VIP</th><th>ค่าปรับ overstay</th><th>รวมเก็บ</th><th>รับจริง</th></tr></thead>
+  <thead><tr><th>เลข<br><span style="font-weight:600;font-size:2.6mm">ตาม summary เอเจ้น</span></th><th>ชื่อ</th><th>เอเจ้นย่อย</th><th>ค่าบริการ</th><th>👑 VIP</th><th>ค่าปรับ overstay</th><th>รวมเก็บ</th><th>รับจริง</th></tr></thead>
   <tbody>${body}</tbody>
 </table>
 <div class="end"><div>เงินสดรวม</div><div>เงินโอนรวม</div><div>ผู้เก็บเงิน / ลงชื่อ</div></div>

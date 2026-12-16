@@ -43,7 +43,7 @@ export function stackCoverHtml(people: StackPerson[], opts: { date: string; offi
         <td class="cn">${esc(p.cn)}</td>
         <td class="tick"></td>
       </tr>`).join("")}</tbody></table>
-      <footer>เรียงตามเลขการ์ด · ✔ ช่องขวา = ลูกค้ามาแล้ว / หยิบเอกสารแล้ว</footer>
+      <footer>เลข = ลำดับในรูป summary ของเอเจ้นต์นั้น · ✔ ช่องขวา = ลูกค้ามาแล้ว / หยิบเอกสารแล้ว</footer>
     </section>`;
   });
 
