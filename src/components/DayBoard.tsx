@@ -1162,10 +1162,20 @@ export default function DayBoard({ mode }: { mode: BoardMode }) {
     for (const p of active) { const k = p.fields.agent || "(ไม่ระบุ)"; m.set(k, [...(m.get(k) ?? []), p]); }
     return [...m.entries()];
   })();
-  // ใบปะหน้าปึกเอกสาร: one page per ten customers (by card number) + an A–Z index — opens ready to print
+  // The number a customer carries on the agent's own summary picture: position among that agent's people on the board
+  // (cancelled / moved ones keep their place, exactly as the summary draws them). The printed sheets are split by agent,
+  // so they use this number — not the board-wide card number.
+  function agentNumbers(): Map<string, number> {
+    const seen = new Map<string, number>(), out = new Map<string, number>();
+    for (const p of people) { const k = p.fields.agent ?? ""; const n = (seen.get(k) ?? 0) + 1; seen.set(k, n); out.set(p.id, n); }
+    return out;
+  }
+
+  // ใบปะหน้าปึกเอกสาร: one cover per main agent + an A–Z index — opens ready to print
   function printStackCovers() {
+    const num = agentNumbers();
     const html = stackCoverHtml(
-      active.map((p) => ({ order: p.order, name: [p.fields.lastName, p.fields.firstName].filter(Boolean).join(" ").toUpperCase(), cn: p.fields.chineseName ?? "", agent: [p.fields.agent, p.fields.subAgent].filter(Boolean).join(" ↳ "), main: String(p.fields.agent ?? "").trim() || DIRECT_CUSTOMER, vip: !!p.fields.vip })),
+      active.map((p) => ({ order: num.get(p.id) ?? p.order, name: [p.fields.lastName, p.fields.firstName].filter(Boolean).join(" ").toUpperCase(), cn: p.fields.chineseName ?? "", agent: [p.fields.agent, p.fields.subAgent].filter(Boolean).join(" ↳ "), main: String(p.fields.agent ?? "").trim() || DIRECT_CUSTOMER, vip: !!p.fields.vip })),
       { date: meta.date, office: OFFICES[meta.office].label },
     );
     window.open(URL.createObjectURL(new Blob([html], { type: "text/html;charset=utf-8" })), "_blank");
@@ -1174,6 +1184,7 @@ export default function DayBoard({ mode }: { mode: BoardMode }) {
   // ใบเก็บเงินหน้างาน: what to take from each customer — service money, VIP (customer / agent's bill), overstay fine (customer / agent's bill)
   function printCollectSheet() {
     const groups = payGroups(people);
+    const num = agentNumbers();
     const VIP_FEE = 500;
     const HOW: Record<string, string> = { cash: "เงินสด", transfer: "โอน" };
     const lines: CollectLine[] = active.map((p) => {
@@ -1192,7 +1203,7 @@ export default function DayBoard({ mode }: { mode: BoardMode }) {
       const fine = fineAmt <= 0 ? null : f.finePay === "agent" && !direct ? { collect: 0, note: `${ov!.days} วัน ${fineAmt.toLocaleString()} · บิลเอเจ้น` } : { collect: fineAmt, note: `${ov!.days} วัน · ลค.จ่ายเอง` };
       const received = f.paidHow === "cash" || f.paidHow === "transfer";
       return {
-        order: p.order, name: [f.lastName, f.firstName].filter(Boolean).join(" ").toUpperCase(), cn: f.chineseName ?? "", agent: f.subAgent ? `↳ ${f.subAgent}` : "", main: String(f.agent ?? "").trim() || DIRECT_CUSTOMER,
+        order: num.get(p.id) ?? p.order, name: [f.lastName, f.firstName].filter(Boolean).join(" ").toUpperCase(), cn: f.chineseName ?? "", agent: f.subAgent ? `↳ ${f.subAgent}` : "", main: String(f.agent ?? "").trim() || DIRECT_CUSTOMER,
         base: amount, baseNote, vip: vip && vip.collect === 0 && vipSelf && collecting ? { collect: 0, note: "ลค.จ่ายเอง · รวมแล้ว" } : vip, fine,
         total: amount + (vip?.collect ?? 0) + (fine?.collect ?? 0),
         got: received ? Number(f.paidAmount || f.amount) || 0 : 0, gotHow: received ? HOW[f.paidHow] ?? "" : "",
