@@ -42,9 +42,24 @@ export function collectSheetHtml(lines: CollectLine[], opts: { date: string; off
   const byAgent = new Map<string, CollectLine[]>();
   for (const r of rows) { const k = r.main || "ลูกค้าตรง"; byAgent.set(k, [...(byAgent.get(k) ?? []), r]); }
   const TINT = ["#fce7f3", "#e0f2fe", "#ecfccb", "#fef3c7", "#ede9fe", "#ccfbf1"];
-  const body = [...byAgent.entries()].sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0])).map(([agent, rs], i) => {
-    const take = rs.filter((r) => r.total > 0), sub = take.reduce((t, r) => t + r.total, 0);
-    return `<tr class="agent"><td colspan="8" style="background:${TINT[i % TINT.length]}"><span class="an">${esc(agent)}</span> ${rs.length} คน<span class="as">${take.length ? `ต้องเก็บ ${take.length} คน · <b>${m(sub)}</b> บาท` : "ไม่ต้องเก็บจากลูกค้า"}</span></td></tr>${rs.map(line).join("")}`;
+  // one sheet per main agent (biggest first), each starting on its own page
+  const pages = [...byAgent.entries()].sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0])).map(([agent, rs], i) => {
+    const take = rs.filter((r) => r.total > 0), sub = take.reduce((t, r) => t + r.total, 0), had = rs.reduce((t, r) => t + r.got, 0);
+    const tint = TINT[i % TINT.length];
+    return `<main>
+<header style="background:${tint}">
+  <div><div class="ttl">💰 ใบเก็บเงินหน้างาน</div><h1>${esc(agent)}</h1></div>
+  <div class="meta">${esc(opts.office)}<br>${esc(opts.date)} · ${rs.length} คน</div>
+  <div class="sum">${take.length ? `ต้องเก็บจากลูกค้า ${take.length} คน<b>${m(sub)} บาท</b>` : `<b style="font-size:6mm;color:#475569">ไม่ต้องเก็บจากลูกค้า</b>`}${had > 0 ? `<span style="font-size:3.4mm;color:#166534;font-weight:700">ในนี้รับแล้ว ${m(had)}</span>` : ""}</div>
+</header>
+<div class="key">วิธีอ่าน: <span class="cust">เขียว = เก็บจากลูกค้า</span><span class="agent">เหลือง = บิลเอเจ้น ไม่ต้องเก็บ</span><span class="hold">ม่วง = HOLD พาส รอเอเจ้นยืนยัน</span> ช่อง <b style="color:#be123c">รวมเก็บ</b> คือยอดที่ต้องได้จากลูกค้าคนนั้น</div>
+<table>
+  <thead><tr><th>เลข<br><span style="font-weight:600;font-size:2.6mm">ตาม summary เอเจ้น</span></th><th>ชื่อ</th><th>เอเจ้นย่อย</th><th>ค่าบริการ</th><th>👑 VIP</th><th>ค่าปรับ overstay</th><th>รวมเก็บ</th><th>รับจริง</th></tr></thead>
+  <tbody>${rs.map(line).join("")}</tbody>
+</table>
+<div class="end"><div>เงินสดรวม (${esc(agent)})</div><div>เงินโอนรวม (${esc(agent)})</div><div>ผู้เก็บเงิน / ลงชื่อ</div></div>
+<div class="day">รวมทั้งวันทุกเอเจ้น: ต้องเก็บ ${need.length} คน · ${m(sum)} บาท${got > 0 ? ` · รับแล้ว ${m(got)}` : ""}</div>
+</main>`;
   }).join("");
 
   return `<!doctype html><html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -53,9 +68,13 @@ export function collectSheetHtml(lines: CollectLine[], opts: { date: string; off
 @page { size: A4 portrait; margin: 9mm; }
 * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 body { margin: 0; font-family: "Sarabun", "Noto Sans Thai", "PingFang SC", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif; color: #111; font-size: 3.5mm; }
-header { display: flex; align-items: center; gap: 5mm; background: #fef3c7; border: 0.8mm solid #fbbf24; border-radius: 4mm; padding: 3mm 5mm; }
-header h1 { margin: 0; font-size: 7.5mm; color: #92400e; white-space: nowrap; }
-header .meta { font-size: 4mm; font-weight: 700; color: #78350f; line-height: 1.3; }
+main { break-after: page; page-break-after: always; }
+main:last-of-type { break-after: auto; page-break-after: auto; }
+header { display: flex; align-items: center; gap: 5mm; border: 0.8mm solid #94a3b8; border-radius: 4mm; padding: 3mm 5mm; }
+.ttl { font-size: 4mm; font-weight: 800; color: #475569; }
+.day { margin-top: 3mm; font-size: 3.3mm; color: #64748b; text-align: right; }
+header h1 { margin: 0; font-size: 11mm; line-height: 1.2; color: #0f172a; white-space: nowrap; }
+header .meta { font-size: 4mm; font-weight: 700; color: #334155; line-height: 1.3; }
 header .sum { margin-left: auto; text-align: right; }
 header .sum b { display: block; font-size: 9mm; color: #be123c; line-height: 1; }
 .key { margin: 2.5mm 0; font-size: 3.3mm; color: #334155; }
@@ -84,26 +103,11 @@ td.rcv { width: 27mm; }
 .zero { font-size: 3.6mm; font-weight: 700; color: #64748b; }
 .got { font-size: 3mm; font-weight: 700; color: #166534; }
 .grp { color: #be185d; font-weight: 800; font-size: 3mm; }
-tr.agent td { padding: 1.8mm 2.5mm; font-size: 3.8mm; font-weight: 700; color: #334155; border-top: 0.7mm solid #475569; }
-tr.agent .an { font-size: 5.6mm; font-weight: 900; color: #0f172a; margin-right: 2mm; }
-tr.agent .as { float: right; } tr.agent .as b { font-size: 5mm; color: #be123c; }
 tr.quiet td { color: #64748b; } tr.quiet td.tot { background: #f8fafc; }
 .end { display: flex; gap: 6mm; margin-top: 5mm; font-size: 4mm; font-weight: 700; break-inside: avoid; }
 .end div { flex: 1; border: 0.4mm solid #94a3b8; border-radius: 3mm; padding: 2.5mm 3mm 9mm; }
 @media screen { body { background: #f1f5f9; } main { background: #fff; width: 210mm; min-height: 290mm; margin: 6mm auto; padding: 9mm; box-shadow: 0 2px 10px rgba(0,0,0,.12); } }
-</style></head><body><main>
-<header>
-  <h1>💰 ใบเก็บเงินหน้างาน</h1>
-  <div class="meta">${esc(opts.office)}<br>${esc(opts.date)} · ${rows.length} คน</div>
-  <div class="sum">ต้องเก็บจากลูกค้า ${need.length} คน<b>${m(sum)} บาท</b>${got > 0 ? `<span style="font-size:3.4mm;color:#166534;font-weight:700">ในนี้รับแล้ว ${m(got)}</span>` : ""}</div>
-</header>
-<div class="key">วิธีอ่าน: <span class="cust">เขียว = เก็บจากลูกค้า</span><span class="agent">เหลือง = บิลเอเจ้น ไม่ต้องเก็บ</span><span class="hold">ม่วง = HOLD พาส รอเอเจ้นยืนยัน</span> ช่อง <b style="color:#be123c">รวมเก็บ</b> คือยอดที่ต้องได้จากลูกค้าคนนั้น</div>
-<table>
-  <thead><tr><th>เลข<br><span style="font-weight:600;font-size:2.6mm">ตาม summary เอเจ้น</span></th><th>ชื่อ</th><th>เอเจ้นย่อย</th><th>ค่าบริการ</th><th>👑 VIP</th><th>ค่าปรับ overstay</th><th>รวมเก็บ</th><th>รับจริง</th></tr></thead>
-  <tbody>${body}</tbody>
-</table>
-<div class="end"><div>เงินสดรวม</div><div>เงินโอนรวม</div><div>ผู้เก็บเงิน / ลงชื่อ</div></div>
-</main>
+</style></head><body>${pages}
 <script>window.addEventListener("load", function () { setTimeout(function () { window.print(); }, 400); });</script>
 </body></html>`;
 }
