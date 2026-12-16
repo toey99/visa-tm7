@@ -1,5 +1,5 @@
-// ใบปะหน้าปึกเอกสาร — papers are stacked BY MAIN AGENT (card-number order inside the agent), nothing more:
-// one cover per agent (a long list simply runs on to the next page),
+// ใบปะหน้าปึกเอกสาร — papers are stacked BY MAIN AGENT, never more than ten to a clip (numbers 01–10, 11–20, … of that agent);
+// a clip is named by its agent and number range, one cover page each,
 // so the one person at the counter can see at a glance which clip a customer's papers are in,
 // plus a last page listing everyone A–Z with their number and stack.
 // Returns a self-contained HTML document that prints itself when opened.
@@ -23,8 +23,16 @@ export function stackCoverHtml(people: StackPerson[], opts: { date: string; offi
   const byAgent = new Map<string, StackPerson[]>();
   for (const p of list) { const k = p.main || "ลูกค้าตรง"; byAgent.set(k, [...(byAgent.get(k) ?? []), p]); }
   const agents = [...byAgent.entries()].sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0]));
-  type Stack = { k: number; agent: string; rows: StackPerson[] };
-  const stacks: Stack[] = agents.map(([agent, rows], i) => ({ k: i + 1, agent, rows }));
+  // inside an agent: one clip per ten numbers (01–10, 11–20, …) — more than ten in a clip is slow to search
+  const SIZE = 10;
+  type Stack = { k: number; agent: string; from: number; to: number; rows: StackPerson[] };
+  const stacks: Stack[] = [];
+  for (const [agent, rows] of agents) {
+    const parts = new Map<number, StackPerson[]>();
+    for (const p of rows) { const c = Math.ceil(Math.max(1, p.order) / SIZE); parts.set(c, [...(parts.get(c) ?? []), p]); }
+    for (const c of [...parts.keys()].sort((a, b) => a - b)) stacks.push({ k: stacks.length + 1, agent, from: (c - 1) * SIZE + 1, to: c * SIZE, rows: parts.get(c)! });
+  }
+  const span = (st: Stack) => `${no(st.from)}–${no(st.to)}`;
   const stackOf = new Map<StackPerson, Stack>();
   for (const st of stacks) for (const p of st.rows) stackOf.set(p, st);
   const tint = (k: number) => TINTS[(k - 1) % TINTS.length];
@@ -34,10 +42,10 @@ export function stackCoverHtml(people: StackPerson[], opts: { date: string; offi
     return `<section class="page">
       <header style="background:${t.bg};border:3px solid ${t.edge};color:${t.fg}">
         <div class="big">${esc(st.agent)}</div>
-        <div class="range">${rows.length} คน</div>
-        <div class="meta">${esc(opts.office)}<br>${esc(opts.date)}</div>
+        <div class="range">เลข ${span(st)}</div>
+        <div class="meta">${esc(opts.office)}<br>${esc(opts.date)} · ${rows.length} คน</div>
       </header>
-      <table><thead><tr><th colspan="4" style="color:${t.fg}">${esc(st.agent)} · ${rows.length} คน</th></tr></thead><tbody>${rows.map((p) => `<tr>
+      <table><thead><tr><th colspan="4" style="color:${t.fg}">${esc(st.agent)} · เลข ${span(st)}</th></tr></thead><tbody>${rows.map((p) => `<tr>
         <td class="n" style="background:${t.bg};color:${t.fg}">${no(p.order)}</td>
         <td class="en">${esc(p.name || "(ยังไม่มีชื่อ)")}${p.vip ? ' <span class="vip">VIP</span>' : ""}<div class="ag">${esc(p.agent)}</div></td>
         <td class="cn">${esc(p.cn)}</td>
@@ -51,7 +59,7 @@ export function stackCoverHtml(people: StackPerson[], opts: { date: string; offi
   const index = `<section class="page">
     <h2>ดัชนีหาเร็ว A–Z · ${esc(opts.office)} · ${esc(opts.date)} · ${list.length} คน</h2>
     <div class="idx">${az.map((p) => { const st = stackOf.get(p)!, t = tint(st.k); return `<div class="row">
-      <span class="chip" style="background:${t.bg};border-color:${t.edge};color:${t.fg}">${esc(st.agent)}</span>
+      <span class="chip" style="background:${t.bg};border-color:${t.edge};color:${t.fg}">${esc(st.agent)} ${span(st)}</span>
       <span class="in">${no(p.order)}</span><span class="ie">${esc(p.name || "(ยังไม่มีชื่อ)")}</span><span class="ic">${esc(p.cn)}</span></div>`; }).join("")}</div>
   </section>`;
 
@@ -67,7 +75,7 @@ header { display: flex; align-items: center; gap: 6mm; border-radius: 5mm; paddi
 .big { font-size: 16mm; font-weight: 900; line-height: 1.25; white-space: nowrap; }
 .pk { font-size: 6mm; font-weight: 800; opacity: .85; }
 .part { font-size: 8mm; opacity: .8; }
-.range { font-size: 8mm; font-weight: 800; white-space: nowrap; }
+.range { font-size: 11mm; font-weight: 900; white-space: nowrap; }
 .meta { margin-left: auto; text-align: right; font-size: 4.2mm; font-weight: 700; line-height: 1.35; white-space: nowrap; }
 table { width: 100%; border-collapse: collapse; margin-top: 5mm; }
 thead { display: table-header-group; }
