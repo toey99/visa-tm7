@@ -1192,7 +1192,7 @@ export default function DayBoard({ mode }: { mode: BoardMode }) {
       const fine = fineAmt <= 0 ? null : f.finePay === "agent" && !direct ? { collect: 0, note: `${ov!.days} วัน ${fineAmt.toLocaleString()} · บิลเอเจ้น` } : { collect: fineAmt, note: `${ov!.days} วัน · ลค.จ่ายเอง` };
       const received = f.paidHow === "cash" || f.paidHow === "transfer";
       return {
-        order: p.order, name: [f.lastName, f.firstName].filter(Boolean).join(" ").toUpperCase(), cn: f.chineseName ?? "", agent: [f.agent, f.subAgent].filter(Boolean).join(" ↳ "),
+        order: p.order, name: [f.lastName, f.firstName].filter(Boolean).join(" ").toUpperCase(), cn: f.chineseName ?? "", agent: f.subAgent ? `↳ ${f.subAgent}` : "", main: String(f.agent ?? "").trim() || DIRECT_CUSTOMER,
         base: amount, baseNote, vip: vip && vip.collect === 0 && vipSelf && collecting ? { collect: 0, note: "ลค.จ่ายเอง · รวมแล้ว" } : vip, fine,
         total: amount + (vip?.collect ?? 0) + (fine?.collect ?? 0),
         got: received ? Number(f.paidAmount || f.amount) || 0 : 0, gotHow: received ? HOW[f.paidHow] ?? "" : "",
@@ -1572,7 +1572,7 @@ export default function DayBoard({ mode }: { mode: BoardMode }) {
           {isRun && <button onClick={() => sendCarCardsToLine("customer")} disabled={working || !!lineBusy || !people.length} className={btnCls} title="บอทโพสต์การ์ดลูกค้าทุกคันเข้ากลุ่ม LINE ของวีซ่ารัน → forward ให้ลูกค้า/เอเจนซี่">📲 การ์ดลูกค้า → LINE</button>}
           <button onClick={downloadExpiryReport} disabled={working || !reportPeople.length} className={btnCls} title="รูปสรุปชื่อ/พาสปอร์ต/วันเข้า/วันหมดอายุ ของคนที่ติ๊ก 📅 — ส่งกลับโรงงาน/เอเจนซี่ตอนเย็น">📅 สรุปหมดอายุ ({reportPeople.length})</button>
           {!isRun && <button onClick={printCollectSheet} disabled={!active.length} className={btnCls} title="ใบพิมพ์สำหรับพนักงานหน้างาน: แต่ละคนต้องเก็บเท่าไร · VIP / ค่าปรับ ลูกค้าจ่ายหรือบิลเอเจ้น · มีช่องเขียนยอดรับจริง">🧾 ใบเก็บเงิน (พิมพ์)</button>}
-          {!isRun && <button onClick={printStackCovers} disabled={!active.length} className={btnCls} title="แยกเอกสารตามเอเจ้นต์หลัก ปึกละไม่เกิน 10 คน เรียงตามเลขการ์ด — ใบปะหน้าบอกว่าแต่ละปึกมีใคร ชื่ออังกฤษ/จีน + ดัชนี A–Z หน้าสุดท้าย">🗂 ใบปะหน้าปึก (แยกเอเจ้นต์)</button>}
+          {!isRun && <button onClick={printStackCovers} disabled={!active.length} className={btnCls} title="แยกเอกสารตามเอเจ้นต์หลัก เรียงตามเลขการ์ด — ใบปะหน้าบอกว่าปึกของแต่ละเอเจ้นต์มีใคร ชื่ออังกฤษ/จีน + ดัชนี A–Z หน้าสุดท้าย">🗂 ใบปะหน้าปึก (แยกเอเจ้นต์)</button>}
           <button onClick={photosAll} disabled={working || !people.length} className={btnPrimaryCls}>✦ ทำรูปพื้นขาวทุกคน</button>
           <button onClick={downloadPhotoSheet} disabled={working || !people.some((p) => p.photo)} className={btnCls}>⬇ แผ่น A4 รูป (PDF)</button>
           <button onClick={downloadSummary} disabled={working || !people.length} className={btnPrimaryCls}>⬇ Summary (PNG){summaryAgent ? ` · ${summaryAgent}` : ""}</button>

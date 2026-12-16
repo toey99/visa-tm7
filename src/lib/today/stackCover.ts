@@ -1,5 +1,5 @@
-// ใบปะหน้าปึกเอกสาร — papers are stacked BY MAIN AGENT, ten customers to a clip (by card number inside the agent);
-// one A4 cover page per stack,
+// ใบปะหน้าปึกเอกสาร — papers are stacked BY MAIN AGENT (card-number order inside the agent), nothing more:
+// one cover per agent (a long list simply runs on to the next page),
 // so the one person at the counter can see at a glance which clip a customer's papers are in,
 // plus a last page listing everyone A–Z with their number and stack.
 // Returns a self-contained HTML document that prints itself when opened.
@@ -17,39 +17,33 @@ const TINTS = [
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 const no = (n: number) => String(n).padStart(2, "0");
 
-export function stackCoverHtml(people: StackPerson[], opts: { date: string; office: string; size?: number }): string {
-  const size = opts.size ?? 10;
+export function stackCoverHtml(people: StackPerson[], opts: { date: string; office: string }): string {
   const list = [...people].sort((a, b) => a.order - b.order);
   // main agents, biggest first; inside an agent, clips of ten in card-number order
   const byAgent = new Map<string, StackPerson[]>();
   for (const p of list) { const k = p.main || "ลูกค้าตรง"; byAgent.set(k, [...(byAgent.get(k) ?? []), p]); }
   const agents = [...byAgent.entries()].sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0]));
-  type Stack = { k: number; agent: string; part: number; parts: number; rows: StackPerson[] };
-  const stacks: Stack[] = [];
-  for (const [agent, rows] of agents) {
-    const parts = Math.ceil(rows.length / size);
-    for (let i = 0; i < parts; i++) stacks.push({ k: stacks.length + 1, agent, part: i + 1, parts, rows: rows.slice(i * size, (i + 1) * size) });
-  }
+  type Stack = { k: number; agent: string; rows: StackPerson[] };
+  const stacks: Stack[] = agents.map(([agent, rows], i) => ({ k: i + 1, agent, rows }));
   const stackOf = new Map<StackPerson, Stack>();
   for (const st of stacks) for (const p of st.rows) stackOf.set(p, st);
   const tint = (k: number) => TINTS[(k - 1) % TINTS.length];
-  const tag = (st: Stack) => `${st.agent}${st.parts > 1 ? ` ${st.part}` : ""}`;
 
   const pages = stacks.map((st) => {
     const t = tint(st.k), rows = st.rows;
     return `<section class="page">
       <header style="background:${t.bg};border:3px solid ${t.edge};color:${t.fg}">
-        <div><div class="pk">ปึก ${st.k} / ${stacks.length}</div><div class="big">${esc(st.agent)}${st.parts > 1 ? ` <span class="part">${st.part}/${st.parts}</span>` : ""}</div></div>
-        <div class="range">เลข ${no(rows[0].order)} – ${no(rows[rows.length - 1].order)}</div>
-        <div class="meta">${esc(opts.office)}<br>${esc(opts.date)} · ${rows.length} คน</div>
+        <div class="big">${esc(st.agent)}</div>
+        <div class="range">${rows.length} คน</div>
+        <div class="meta">${esc(opts.office)}<br>${esc(opts.date)}</div>
       </header>
-      <table>${rows.map((p) => `<tr>
+      <table><thead><tr><th colspan="4" style="color:${t.fg}">${esc(st.agent)} · ${rows.length} คน</th></tr></thead><tbody>${rows.map((p) => `<tr>
         <td class="n" style="background:${t.bg};color:${t.fg}">${no(p.order)}</td>
         <td class="en">${esc(p.name || "(ยังไม่มีชื่อ)")}${p.vip ? ' <span class="vip">VIP</span>' : ""}<div class="ag">${esc(p.agent)}</div></td>
         <td class="cn">${esc(p.cn)}</td>
         <td class="tick"></td>
-      </tr>`).join("")}</table>
-      <footer>เรียงตามเอเจ้นต์หลัก แล้วตามเลขการ์ด · ✔ ช่องขวา = ลูกค้ามาแล้ว / หยิบเอกสารแล้ว</footer>
+      </tr>`).join("")}</tbody></table>
+      <footer>เรียงตามเลขการ์ด · ✔ ช่องขวา = ลูกค้ามาแล้ว / หยิบเอกสารแล้ว</footer>
     </section>`;
   });
 
@@ -57,7 +51,7 @@ export function stackCoverHtml(people: StackPerson[], opts: { date: string; offi
   const index = `<section class="page">
     <h2>ดัชนีหาเร็ว A–Z · ${esc(opts.office)} · ${esc(opts.date)} · ${list.length} คน</h2>
     <div class="idx">${az.map((p) => { const st = stackOf.get(p)!, t = tint(st.k); return `<div class="row">
-      <span class="chip" style="background:${t.bg};border-color:${t.edge};color:${t.fg}">ปึก ${st.k} · ${esc(tag(st))}</span>
+      <span class="chip" style="background:${t.bg};border-color:${t.edge};color:${t.fg}">${esc(st.agent)}</span>
       <span class="in">${no(p.order)}</span><span class="ie">${esc(p.name || "(ยังไม่มีชื่อ)")}</span><span class="ic">${esc(p.cn)}</span></div>`; }).join("")}</div>
   </section>`;
 
@@ -76,6 +70,9 @@ header { display: flex; align-items: center; gap: 6mm; border-radius: 5mm; paddi
 .range { font-size: 8mm; font-weight: 800; white-space: nowrap; }
 .meta { margin-left: auto; text-align: right; font-size: 4.2mm; font-weight: 700; line-height: 1.35; white-space: nowrap; }
 table { width: 100%; border-collapse: collapse; margin-top: 5mm; }
+thead { display: table-header-group; }
+th { text-align: left; font-size: 4mm; padding: 0 0 1.5mm; border: 0; }
+tr { break-inside: avoid; page-break-inside: avoid; }
 td { border: 0.4mm solid #94a3b8; padding: 2.2mm 3mm; height: 20mm; vertical-align: middle; }
 td.n { width: 22mm; text-align: center; font-size: 12mm; font-weight: 900; }
 td.en { font-size: 6.6mm; font-weight: 800; letter-spacing: .2mm; }
