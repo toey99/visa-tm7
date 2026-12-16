@@ -1165,7 +1165,7 @@ export default function DayBoard({ mode }: { mode: BoardMode }) {
   // ใบปะหน้าปึกเอกสาร: one page per ten customers (by card number) + an A–Z index — opens ready to print
   function printStackCovers() {
     const html = stackCoverHtml(
-      active.map((p) => ({ order: p.order, name: [p.fields.lastName, p.fields.firstName].filter(Boolean).join(" ").toUpperCase(), cn: p.fields.chineseName ?? "", agent: [p.fields.agent, p.fields.subAgent].filter(Boolean).join(" ↳ "), vip: !!p.fields.vip })),
+      active.map((p) => ({ order: p.order, name: [p.fields.lastName, p.fields.firstName].filter(Boolean).join(" ").toUpperCase(), cn: p.fields.chineseName ?? "", agent: [p.fields.agent, p.fields.subAgent].filter(Boolean).join(" ↳ "), main: String(p.fields.agent ?? "").trim() || DIRECT_CUSTOMER, vip: !!p.fields.vip })),
       { date: meta.date, office: OFFICES[meta.office].label },
     );
     window.open(URL.createObjectURL(new Blob([html], { type: "text/html;charset=utf-8" })), "_blank");
@@ -1572,7 +1572,7 @@ export default function DayBoard({ mode }: { mode: BoardMode }) {
           {isRun && <button onClick={() => sendCarCardsToLine("customer")} disabled={working || !!lineBusy || !people.length} className={btnCls} title="บอทโพสต์การ์ดลูกค้าทุกคันเข้ากลุ่ม LINE ของวีซ่ารัน → forward ให้ลูกค้า/เอเจนซี่">📲 การ์ดลูกค้า → LINE</button>}
           <button onClick={downloadExpiryReport} disabled={working || !reportPeople.length} className={btnCls} title="รูปสรุปชื่อ/พาสปอร์ต/วันเข้า/วันหมดอายุ ของคนที่ติ๊ก 📅 — ส่งกลับโรงงาน/เอเจนซี่ตอนเย็น">📅 สรุปหมดอายุ ({reportPeople.length})</button>
           {!isRun && <button onClick={printCollectSheet} disabled={!active.length} className={btnCls} title="ใบพิมพ์สำหรับพนักงานหน้างาน: แต่ละคนต้องเก็บเท่าไร · VIP / ค่าปรับ ลูกค้าจ่ายหรือบิลเอเจ้น · มีช่องเขียนยอดรับจริง">🧾 ใบเก็บเงิน (พิมพ์)</button>}
-          {!isRun && <button onClick={printStackCovers} disabled={!active.length} className={btnCls} title="แบ่งเอกสารเป็นปึกละ 10 คนตามเลขการ์ด (01–10, 11–20, …) — ใบปะหน้าบอกว่าแต่ละปึกมีใคร ชื่ออังกฤษ/จีน + ดัชนี A–Z หน้าสุดท้าย">🗂 ใบปะหน้าปึก (ทีละ 10)</button>}
+          {!isRun && <button onClick={printStackCovers} disabled={!active.length} className={btnCls} title="แยกเอกสารตามเอเจ้นต์หลัก ปึกละไม่เกิน 10 คน เรียงตามเลขการ์ด — ใบปะหน้าบอกว่าแต่ละปึกมีใคร ชื่ออังกฤษ/จีน + ดัชนี A–Z หน้าสุดท้าย">🗂 ใบปะหน้าปึก (แยกเอเจ้นต์)</button>}
           <button onClick={photosAll} disabled={working || !people.length} className={btnPrimaryCls}>✦ ทำรูปพื้นขาวทุกคน</button>
           <button onClick={downloadPhotoSheet} disabled={working || !people.some((p) => p.photo)} className={btnCls}>⬇ แผ่น A4 รูป (PDF)</button>
           <button onClick={downloadSummary} disabled={working || !people.length} className={btnPrimaryCls}>⬇ Summary (PNG){summaryAgent ? ` · ${summaryAgent}` : ""}</button>

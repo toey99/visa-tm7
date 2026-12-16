@@ -1,9 +1,10 @@
-// ใบปะหน้าปึกเอกสาร — one A4 cover page per stack of ten customers (numbers 01–10, 11–20, …)
+// ใบปะหน้าปึกเอกสาร — papers are stacked BY MAIN AGENT, ten customers to a clip (by card number inside the agent);
+// one A4 cover page per stack,
 // so the one person at the counter can see at a glance which clip a customer's papers are in,
 // plus a last page listing everyone A–Z with their number and stack.
 // Returns a self-contained HTML document that prints itself when opened.
 
-export type StackPerson = { order: number; name: string; cn: string; agent: string; vip?: boolean };
+export type StackPerson = { order: number; name: string; cn: string; agent: string; main: string; vip?: boolean };
 
 const TINTS = [
   { bg: "#fce7f3", edge: "#f472b6", fg: "#9d174d" },   // pink
@@ -19,17 +20,27 @@ const no = (n: number) => String(n).padStart(2, "0");
 export function stackCoverHtml(people: StackPerson[], opts: { date: string; office: string; size?: number }): string {
   const size = opts.size ?? 10;
   const list = [...people].sort((a, b) => a.order - b.order);
-  const stacks = new Map<number, StackPerson[]>();
-  for (const p of list) { const k = Math.ceil(p.order / size); stacks.set(k, [...(stacks.get(k) ?? []), p]); }
-  const keys = [...stacks.keys()].sort((a, b) => a - b);
+  // main agents, biggest first; inside an agent, clips of ten in card-number order
+  const byAgent = new Map<string, StackPerson[]>();
+  for (const p of list) { const k = p.main || "ลูกค้าตรง"; byAgent.set(k, [...(byAgent.get(k) ?? []), p]); }
+  const agents = [...byAgent.entries()].sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0]));
+  type Stack = { k: number; agent: string; part: number; parts: number; rows: StackPerson[] };
+  const stacks: Stack[] = [];
+  for (const [agent, rows] of agents) {
+    const parts = Math.ceil(rows.length / size);
+    for (let i = 0; i < parts; i++) stacks.push({ k: stacks.length + 1, agent, part: i + 1, parts, rows: rows.slice(i * size, (i + 1) * size) });
+  }
+  const stackOf = new Map<StackPerson, Stack>();
+  for (const st of stacks) for (const p of st.rows) stackOf.set(p, st);
   const tint = (k: number) => TINTS[(k - 1) % TINTS.length];
+  const tag = (st: Stack) => `${st.agent}${st.parts > 1 ? ` ${st.part}` : ""}`;
 
-  const pages = keys.map((k) => {
-    const t = tint(k), rows = stacks.get(k)!;
+  const pages = stacks.map((st) => {
+    const t = tint(st.k), rows = st.rows;
     return `<section class="page">
       <header style="background:${t.bg};border:3px solid ${t.edge};color:${t.fg}">
-        <div class="big">ปึก ${k}</div>
-        <div class="range">เลข ${no((k - 1) * size + 1)} – ${no(k * size)}</div>
+        <div><div class="pk">ปึก ${st.k} / ${stacks.length}</div><div class="big">${esc(st.agent)}${st.parts > 1 ? ` <span class="part">${st.part}/${st.parts}</span>` : ""}</div></div>
+        <div class="range">เลข ${no(rows[0].order)} – ${no(rows[rows.length - 1].order)}</div>
         <div class="meta">${esc(opts.office)}<br>${esc(opts.date)} · ${rows.length} คน</div>
       </header>
       <table>${rows.map((p) => `<tr>
@@ -38,15 +49,15 @@ export function stackCoverHtml(people: StackPerson[], opts: { date: string; offi
         <td class="cn">${esc(p.cn)}</td>
         <td class="tick"></td>
       </tr>`).join("")}</table>
-      <footer>✔ ช่องขวา = ลูกค้ามาแล้ว / หยิบเอกสารแล้ว</footer>
+      <footer>เรียงตามเอเจ้นต์หลัก แล้วตามเลขการ์ด · ✔ ช่องขวา = ลูกค้ามาแล้ว / หยิบเอกสารแล้ว</footer>
     </section>`;
   });
 
   const az = [...list].sort((a, b) => a.name.localeCompare(b.name));
   const index = `<section class="page">
     <h2>ดัชนีหาเร็ว A–Z · ${esc(opts.office)} · ${esc(opts.date)} · ${list.length} คน</h2>
-    <div class="idx">${az.map((p) => { const k = Math.ceil(p.order / size), t = tint(k); return `<div class="row">
-      <span class="chip" style="background:${t.bg};border-color:${t.edge};color:${t.fg}">ปึก ${k}</span>
+    <div class="idx">${az.map((p) => { const st = stackOf.get(p)!, t = tint(st.k); return `<div class="row">
+      <span class="chip" style="background:${t.bg};border-color:${t.edge};color:${t.fg}">ปึก ${st.k} · ${esc(tag(st))}</span>
       <span class="in">${no(p.order)}</span><span class="ie">${esc(p.name || "(ยังไม่มีชื่อ)")}</span><span class="ic">${esc(p.cn)}</span></div>`; }).join("")}</div>
   </section>`;
 
@@ -58,12 +69,14 @@ export function stackCoverHtml(people: StackPerson[], opts: { date: string; offi
 body { margin: 0; font-family: "Sarabun", "Noto Sans Thai", "PingFang SC", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif; color: #111; }
 .page { page-break-after: always; break-after: page; padding: 2mm; }
 .page:last-child { page-break-after: auto; break-after: auto; }
-header { display: flex; align-items: center; gap: 8mm; border-radius: 5mm; padding: 5mm 8mm; }
-.big { font-size: 26mm; font-weight: 900; line-height: 1; white-space: nowrap; }
-.range { font-size: 13mm; font-weight: 800; white-space: nowrap; }
-.meta { margin-left: auto; text-align: right; font-size: 5mm; font-weight: 700; line-height: 1.35; }
+header { display: flex; align-items: center; gap: 6mm; border-radius: 5mm; padding: 3mm 7mm; height: 34mm; overflow: hidden; }
+.big { font-size: 16mm; font-weight: 900; line-height: 1.25; white-space: nowrap; }
+.pk { font-size: 6mm; font-weight: 800; opacity: .85; }
+.part { font-size: 8mm; opacity: .8; }
+.range { font-size: 8mm; font-weight: 800; white-space: nowrap; }
+.meta { margin-left: auto; text-align: right; font-size: 4.2mm; font-weight: 700; line-height: 1.35; white-space: nowrap; }
 table { width: 100%; border-collapse: collapse; margin-top: 5mm; }
-td { border: 0.4mm solid #94a3b8; padding: 2.2mm 3mm; height: 20.5mm; vertical-align: middle; }
+td { border: 0.4mm solid #94a3b8; padding: 2.2mm 3mm; height: 20mm; vertical-align: middle; }
 td.n { width: 22mm; text-align: center; font-size: 12mm; font-weight: 900; }
 td.en { font-size: 6.6mm; font-weight: 800; letter-spacing: .2mm; }
 td.cn { width: 52mm; font-size: 11mm; font-weight: 700; text-align: center; white-space: nowrap; }
@@ -74,7 +87,7 @@ footer { margin-top: 3mm; font-size: 3.6mm; color: #64748b; }
 h2 { font-size: 6mm; margin: 0 0 4mm; }
 .idx { column-count: 2; column-gap: 8mm; }
 .row { display: flex; align-items: center; gap: 2.5mm; padding: 1.5mm 0; border-bottom: 0.25mm solid #e2e8f0; break-inside: avoid; font-size: 4.4mm; }
-.chip { border: 0.4mm solid; border-radius: 99mm; padding: .3mm 2.4mm; font-weight: 800; font-size: 3.8mm; white-space: nowrap; }
+.chip { border: 0.4mm solid; border-radius: 99mm; padding: .3mm 2.2mm; font-weight: 800; font-size: 3.3mm; white-space: nowrap; }
 .in { font-weight: 900; width: 8mm; text-align: right; }
 .ie { font-weight: 700; flex: 1; min-width: 0; }
 .ic { font-size: 5mm; white-space: nowrap; }
