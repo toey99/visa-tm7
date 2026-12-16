@@ -37,6 +37,7 @@ import RunDaySheet from "@/components/RunDaySheet";
 import RunCostSheet, { type RunCostRow } from "@/components/RunCostSheet";
 import type { Pricing } from "@/lib/stats/pricing";
 import Tm30BotPanel from "@/components/Tm30BotPanel";
+import { FestiveStrip } from "@/components/Festive";
 import { stackCoverHtml } from "@/lib/today/stackCover";
 import { seenKey, seenLabel, useSeenBefore, type Seen } from "@/lib/history/client";
 import { DIRECT_CUSTOMER, MAIN_AGENTS } from "@/lib/today/agents";
@@ -2438,6 +2439,7 @@ const SummarySheet = forwardRef<HTMLDivElement, { people: Person[]; meta: DayMet
       {/* soft decorative circles */}
       <div style={{ position: "absolute", right: -60, top: -60, width: 220, height: 220, borderRadius: "50%", background: accent, opacity: 0.08 }} />
       <div style={{ position: "absolute", left: -40, bottom: -70, width: 180, height: 180, borderRadius: "50%", background: accent, opacity: 0.06 }} />
+      <FestiveStrip />
 
       {/* header band */}
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", background: theme?.header ?? accent, color: "#fff", borderRadius: theme ? 22 : 14, padding: "12px 18px", boxShadow: "0 4px 14px rgba(0,0,0,.15)", position: "relative" }}>

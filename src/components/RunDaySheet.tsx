@@ -13,6 +13,7 @@ import { forwardRef } from "react";
 import { CARS } from "@/lib/visarun/cars";
 import type { RunSheetRow } from "@/lib/today/clientTools";
 
+import { FestiveStrip } from "@/components/Festive";
 const FONT = "system-ui, 'Noto Sans Thai', 'Noto Sans SC', 'Segoe UI Emoji', 'Apple Color Emoji', sans-serif";
 // soft tints per car id — same family as the partner's old sheet
 const CAR_TINT: Record<string, { bg: string; edge: string }> = {
@@ -38,6 +39,7 @@ const RunDaySheet = forwardRef<HTMLDivElement, { rows: RunSheetRow[]; date: stri
   const th: React.CSSProperties = { fontSize: 13, fontWeight: 800, color: "#1e293b", padding: "8px 8px", textAlign: "center", borderBottom: "2px solid #1e3a8a" };
   return (
     <div ref={ref} style={{ width: 1180, padding: 18, background: "linear-gradient(135deg,#eef2ff,#f8fafc 50%,#e2e8f0)", fontFamily: FONT, boxSizing: "border-box" }}>
+      <FestiveStrip h={40} />
       {/* title */}
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 10 }}>
         <div style={{ fontSize: 22, fontWeight: 800, color: "#1e3a8a" }}>🚗 VISA RUN · DAY {date}</div>
