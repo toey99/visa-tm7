@@ -13,6 +13,7 @@ import { useEffect, useMemo, useState } from "react";
 import { OFFICES, type OfficeId } from "@/lib/offices";
 import type { DaySummary } from "@/lib/stats/daily";
 import RepeatReport from "@/components/RepeatReport";
+import KpiCard from "@/components/KpiCard";
 import type { Pricing } from "@/lib/stats/pricing";
 import type { Extra } from "@/lib/extras/store";
 import { LEDGER_BOOKS, type DayLedger, type LedgerBook } from "@/lib/ledger/types";
@@ -214,6 +215,8 @@ export default function DashboardPage() {
       <AgentBalances from={range.from} to={range.to} />
 
       <ExtrasCard extras={data?.extras ?? []} defaultDay={range.to} onChanged={() => void load()} />
+
+      <KpiCard days={data?.days ?? []} prev={prev} rangeLabel={range.label} prevLabel={pr.label} />
 
       <RepeatReport />
       <Card title="รายวัน">
