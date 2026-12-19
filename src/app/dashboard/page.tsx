@@ -216,7 +216,7 @@ export default function DashboardPage() {
 
       <ExtrasCard extras={data?.extras ?? []} defaultDay={range.to} onChanged={() => void load()} />
 
-      <KpiCard days={data?.days ?? []} prev={prev} rangeLabel={range.label} prevLabel={pr.label} />
+      <KpiCard days={data?.days ?? []} prev={prev} rangeLabel={range.label} prevLabel={pr.label} from={range.from} to={range.to} prevFrom={pr.from} prevTo={pr.to} />
 
       <RepeatReport />
       <Card title="รายวัน">
