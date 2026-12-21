@@ -74,6 +74,7 @@ export default function FieldPage() {
     const f = r.fields ?? {};
     return s(f.paidHow) === how ? setFields(r, { paidHow: "pending", paidAmount: "" }) : setFields(r, { paidHow: how, paidAmount: s(f.paidAmount) || s(f.amount) });
   });
+  const toggleVfsDoc = (row: Row) => patch(row, (r) => setFields(r, { vfsDoc: !(r.fields ?? {}).vfsDoc }));
   const toggleVipPay = (row: Row) => patch(row, (r) => setFields(r, { vipPay: s((r.fields ?? {}).vipPay) === "customer" ? "agent" : "customer" }));
 
   const all = rows ?? [];
@@ -145,6 +146,7 @@ export default function FieldPage() {
                       <div className="font-mono text-[15px] font-bold leading-tight text-slate-900">{[s(f.lastName), s(f.firstName)].filter(Boolean).join(" ") || "(ยังไม่มีชื่อ)"} <span className="font-sans text-lg font-normal">{s(f.chineseName)}</span></div>
                       <div className="mt-0.5 text-xs text-slate-500">{s(f.passportNo)}{s(f.agent) ? ` · ${s(f.agent)}` : ""}{s(f.subAgent) ? ` ↳ ${s(f.subAgent)}` : ""}</div>
                       <div className="mt-1 flex flex-wrap gap-1 text-xs font-semibold">
+                        {row.office.startsWith("VFS") && <button type="button" disabled={saving} onClick={() => void toggleVfsDoc(row)} className={`rounded-md px-2 py-0.5 ${f.vfsDoc === true ? "bg-emerald-200 text-emerald-900" : "bg-amber-200 text-amber-900"}`}>{f.vfsDoc === true ? "✅ เอกสารอนุมัติแล้ว" : "⏳ เอกสารยังไม่ออก · แตะเมื่อออก"}</button>}
                         {seenMap[seenKey(f.passportNo)] && <span className="rounded-md bg-violet-100 px-2 py-0.5 text-violet-800">{seenLabel(seenMap[seenKey(f.passportNo)])}</span>}
                         {collect && <span className={`rounded-md px-2 py-0.5 ${paid ? "bg-emerald-100 text-emerald-800" : "bg-amber-200 text-amber-900"}`}>{paid ? `✔ รับแล้ว ${money(num(f.paidAmount) || num(f.amount))} (${how === "cash" ? "เงินสด" : "โอน"})` : `💰 เก็บ ${money(num(f.amount))}`}</span>}
                         {hold && <span className="rounded-md bg-violet-200 px-2 py-0.5 text-violet-900">🔒 รอโอน · hold พาส</span>}

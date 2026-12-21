@@ -39,6 +39,7 @@ import type { Pricing } from "@/lib/stats/pricing";
 import Tm30BotPanel from "@/components/Tm30BotPanel";
 import { FestiveStrip } from "@/components/Festive";
 import { stackCoverHtml } from "@/lib/today/stackCover";
+import VfsPending from "@/components/VfsPending";
 import { collectSheetHtml, type CollectLine } from "@/lib/today/collectSheet";
 import { seenKey, seenLabel, useSeenBefore, type Seen } from "@/lib/history/client";
 import { DIRECT_CUSTOMER, MAIN_AGENTS } from "@/lib/today/agents";
@@ -1603,6 +1604,10 @@ export default function DayBoard({ mode }: { mode: BoardMode }) {
           <button onClick={clearDay} disabled={working} className={btnDangerCls}>ล้างวัน</button>
         </div>
         {/* queue this day's TM.30 batch for the Chrome-extension bot on the home PC; receipts come back onto the cards */}
+        {/* VFS: who in the coming days still waits for the VFS system to approve the documents */}
+        {loaded && !isRun && meta.office.startsWith("VFS") && (
+          <div className="mt-3"><VfsPending tick={people.filter((p) => p.fields.vfsDoc).length * 1000 + people.length} /></div>
+        )}
         {loaded && (
           <div className="mt-3">
             <Tm30BotPanel
@@ -2016,6 +2021,9 @@ function PersonCard({
               {[f.lastName, f.firstName].filter(Boolean).join(" ") || <span className="text-slate-400">ยังไม่มีชื่อ</span>}
               {f.chineseName && <span className="ml-2 text-slate-600">{f.chineseName}</span>}
               {seen && <span className="ml-2 rounded bg-violet-100 px-2 py-0.5 text-xs font-bold text-violet-800">{seenLabel(seen)}</span>}
+              {meta.office.startsWith("VFS") && !p.cancelled && (f.vfsDoc
+                ? <span className="ml-2 rounded bg-emerald-200 px-2 py-0.5 text-xs font-extrabold text-emerald-900">✅ เอกสารอนุมัติแล้ว</span>
+                : <span className="ml-2 rounded bg-amber-200 px-2 py-0.5 text-xs font-extrabold text-amber-900">⏳ เอกสารยังไม่ออก</span>)}
               {f.vip && <span className="ml-2 rounded bg-yellow-300 px-2 py-0.5 text-xs font-extrabold text-yellow-900">👑 VIP +500</span>}
               {!isRun && f.transfer && <span className="ml-2 rounded bg-sky-200 px-2 py-0.5 text-xs font-extrabold text-sky-900">📕 ย้ายเล่ม{f.transferOnly ? " (ไม่ต่อ 30 วัน)" : ""}</span>}
               {isRun && car && <span className="ml-2 rounded px-2 py-0.5 text-xs font-semibold text-white" style={{ background: car.accent }}>🚗 {car.id} {car.plate}{tripTh(f)}</span>}
@@ -2050,6 +2058,11 @@ function PersonCard({
             <option value="">🏢 ย้ายหน้างาน…</option>
             {OFFICE_IDS.filter((id) => id !== meta.office).map((id) => <option key={id} value={id}>{OFFICES[id].label}</option>)}
           </select>
+          {meta.office.startsWith("VFS") && (
+            <button onClick={() => set("vfsDoc", !f.vfsDoc)} className={f.vfsDoc ? "rounded-lg bg-emerald-400 px-3 py-1.5 text-sm font-extrabold text-emerald-950" : "rounded-lg border-2 border-dashed border-amber-400 bg-amber-50 px-3 py-1.5 text-sm font-bold text-amber-800"} title="ติ๊กเมื่อระบบ VFS อนุมัติเอกสารของลูกค้าคนนี้แล้ว — คนที่ยังไม่ติ๊กจะขึ้นในรายชื่อให้ตาม">
+              {f.vfsDoc ? "✅ เอกสารอนุมัติแล้ว" : "⏳ รอเอกสารอนุมัติ · กดเมื่อออกแล้ว"}
+            </button>
+          )}
           <button onClick={() => set("vip", !f.vip)} className={f.vip ? "rounded-lg bg-yellow-400 px-3 py-1.5 text-sm font-extrabold text-yellow-950" : btnCls} title="ช่องทาง VIP ที่หน้างาน — ลูกค้าจ่ายเพิ่ม 500">👑 VIP</button>
           {f.vip && (
             <span className="inline-flex overflow-hidden rounded-lg border border-yellow-300 text-xs font-semibold" title="ค่า VIP 500 เก็บจากใคร — เลือก 'ลูกค้าจ่ายเอง' แล้วจะไม่ลงบิลเอเย่นต์">
