@@ -34,6 +34,7 @@ export default function RunAheadPage() {
   const [agent, setAgent] = useState("");          // "" = every agent
   const [showAgent, setShowAgent] = useState(false);
   const [showNames, setShowNames] = useState(true);
+  const [showCar, setShowCar] = useState(true);     // off = one plain list per day: flights and times only, no car name / plate / seats
   const [withToday, setWithToday] = useState(false);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
@@ -54,11 +55,11 @@ export default function RunAheadPage() {
       const mine = list.filter((r) => r.day === day);
       // seats are counted over EVERY agent's riders that day, even when one agent is filtered
       const all = (rows ?? []).filter((r) => r.day === day);
-      const keys = Array.from(new Set(mine.map((r) => (r.car ? `${r.car}${r.trip ? "#2" : ""}` : "")))).sort((a, b) => (a || "~").localeCompare(b || "~"));
+      const keys = !showCar ? ["*"] : Array.from(new Set(mine.map((r) => (r.car ? `${r.car}${r.trip ? "#2" : ""}` : "")))).sort((a, b) => (a || "~").localeCompare(b || "~"));
       const cars = keys.map((key): CarBlock => {
         const id = key.split("#")[0];
         const c = carById(id);
-        const inCar = (r: AheadRow) => (r.car ? `${r.car}${r.trip ? "#2" : ""}` : "") === key;
+        const inCar = (r: AheadRow) => !showCar || (r.car ? `${r.car}${r.trip ? "#2" : ""}` : "") === key;
         const riders = mine.filter(inCar).sort((a, b) => (a.land || "99").localeCompare(b.land || "99") || a.flight.localeCompare(b.flight));
         const lines: Line[] = [];
         for (const r of riders) {
@@ -68,15 +69,15 @@ export default function RunAheadPage() {
           if (same) same.n += 1; else lines.push(l);
         }
         return {
-          key, lines, seats: c?.seats ?? 0, used: all.filter(inCar).length,
-          label: c ? `🚗 ${c.name} · ${c.plate}${key.includes("#2") ? " · รอบ 2 第二趟" : ""}` : "⏳ ยังไม่จัดรถ · 未排车",
+          key, lines, seats: showCar ? c?.seats ?? 0 : 0, used: all.filter(inCar).length,
+          label: !showCar ? "" : c ? `🚗 ${c.name} · ${c.plate}${key.includes("#2") ? " · รอบ 2 第二趟" : ""}` : "⏳ ยังไม่จัดรถ · 未排车",
           tint: c ? TINT[CARS.findIndex((x) => x.id === c.id) % TINT.length] : "#f1f5f9",
         };
       });
       out.push({ day, people: mine.length, cars });
     }
     return out;
-  }, [list, rows, showNames, showAgent]);
+  }, [list, rows, showNames, showAgent, showCar]);
 
   const total = list.length;
   const title = agent && showAgent ? `🏢 ${agent}` : "";
@@ -115,7 +116,7 @@ export default function RunAheadPage() {
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", background: "linear-gradient(120deg,#67e8f9,#a5f3fc 60%,#fde68a)", color: "#083344", borderRadius: 16, padding: "14px 20px", boxShadow: "0 4px 14px rgba(0,0,0,.10)" }}>
         <div>
           <div style={{ fontSize: 23, fontWeight: 800, lineHeight: 1.15 }}>🚗 VISA RUN · จองล่วงหน้า{title && <span style={{ marginLeft: 10, fontSize: 15, background: "rgba(255,255,255,.65)", borderRadius: 999, padding: "3px 12px", verticalAlign: "middle" }}>{title}</span>}</div>
-          <div style={{ fontSize: 13, marginTop: 4 }}>ตารางรถและไฟลต์ที่จองไว้แล้ว · 已预订的车辆与航班 — จองไฟลต์ให้ตรงกับรถที่มีอยู่ · 请尽量订相同时段的航班</div>
+          <div style={{ fontSize: 13, marginTop: 4 }}>{showCar ? <>ตารางรถและไฟลต์ที่จองไว้แล้ว · 已预订的车辆与航班 — จองไฟลต์ให้ตรงกับรถที่มีอยู่ · 请尽量订相同时段的航班</> : "ไฟลต์และเวลาที่จองไว้แล้ว · 已预订的航班与时间"}</div>
         </div>
         <div style={{ textAlign: "right", flex: "0 0 auto", marginLeft: 12 }}>
           <div style={{ fontSize: 12 }}>อัปเดต · 更新</div>
@@ -134,10 +135,12 @@ export default function RunAheadPage() {
             const free = c.seats ? c.seats - c.used : 0;
             return (
               <div key={c.key} style={{ marginTop: 10, borderRadius: 12, overflow: "hidden", border: "1px solid #e2e8f0" }}>
+                {showCar && (
                 <div style={{ display: "flex", alignItems: "center", gap: 10, background: c.tint, padding: "7px 12px" }}>
                   <span style={{ fontSize: 15, fontWeight: 800, color: "#0f172a" }}>{c.label}</span>
                   {c.seats > 0 && <span style={{ marginLeft: "auto", fontSize: 13, fontWeight: 800, color: free > 0 ? "#166534" : "#9f1239", background: "#fff", borderRadius: 999, padding: "2px 10px" }}>{c.used}/{c.seats} ที่นั่ง · {free > 0 ? `ว่าง ${free} · 余 ${free} 位` : "เต็ม · 已满"}</span>}
                 </div>
+                )}
                 <div style={{ display: "grid", gridTemplateColumns: cols, background: "#f8fafc" }}>
                   <div style={th}>flight ขาไป<br />去程航班</div><div style={th}>ลงเชียงราย<br />到达清莱</div><div style={th}>ถึงสนามบินก่อน<br />返回机场前</div>
                   {!showNames && <div style={th}>จำนวน<br />人数</div>}
@@ -189,6 +192,7 @@ export default function RunAheadPage() {
         </div>
         <div className="flex flex-wrap items-center gap-4 text-sm text-slate-700">
           <label className="flex items-center gap-1.5"><input type="checkbox" checked={showAgent} onChange={(e) => setShowAgent(e.target.checked)} />ใส่ชื่อเอเจนซี่ในตาราง</label>
+          <label className="flex items-center gap-1.5"><input type="checkbox" checked={showCar} onChange={(e) => setShowCar(e.target.checked)} />แสดงรถ (ไม่ติ๊ก = ไม่มีชื่อรถ ทะเบียน ที่นั่ง)</label>
           <label className="flex items-center gap-1.5"><input type="checkbox" checked={showNames} onChange={(e) => setShowNames(e.target.checked)} />ใส่ชื่อลูกค้า (ไม่ติ๊ก = นับเป็นจำนวนคนต่อไฟลต์)</label>
         </div>
         <div className="flex flex-wrap items-center gap-2">
