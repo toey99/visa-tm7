@@ -163,7 +163,7 @@ const CarCard = forwardRef<HTMLDivElement, { car: Car; people: Person[]; meta: D
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={car.image} alt={car.name} style={{ width: "100%", height: 240, objectFit: "cover", borderRadius: 12, boxShadow: "0 3px 12px rgba(0,0,0,.2)" }} crossOrigin="anonymous" />
             <div style={{ marginTop: 10, display: "inline-block", background: "#fff", color: "#111", border: "3px solid #111", borderRadius: 8, padding: "3px 18px", fontSize: 26, fontWeight: 800, letterSpacing: 2, boxShadow: "0 2px 6px rgba(0,0,0,.25)" }}>{car.plate}</div>
-            <div style={{ fontSize: 13, color: "#555", marginTop: 6 }}>{car.name} · {car.color} {L(car.colorZh, colorEn)} · {car.province}</div>
+            <div style={{ fontSize: 13, color: "#555", marginTop: 6 }}>{car.name} · {car.color} {L(car.colorZh, colorEn)}{car.province ? ` · ${car.province}` : ""}</div>
           </div>
         </div>
       </div>
