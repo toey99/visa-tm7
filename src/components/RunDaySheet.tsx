@@ -28,6 +28,7 @@ const CAR_TINT: Record<string, { bg: string; edge: string }> = {
   "9": { bg: "#ffe4e6", edge: "#fb7185" },   // Innova taxi 226 — rose
   "10": { bg: "#dbeafe", edge: "#60a5fa" },  // Altis taxi 285 — blue
   "11": { bg: "#ccfbf1", edge: "#2dd4bf" },  // D-Max 8784 — teal
+  "12": { bg: "#fae8ff", edge: "#e879f9" },  // Jaecoo 9986 — orchid
 };
 
 const RunDaySheet = forwardRef<HTMLDivElement, { rows: RunSheetRow[]; date: string }>(function RunDaySheet({ rows, date }, ref) {
