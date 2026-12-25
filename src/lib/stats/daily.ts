@@ -11,7 +11,7 @@ import { blobGetJson, blobPut, mapLimit } from "@/lib/blob";
 import { boardFolder, loadManifest, readManifest, readRecords, type PersonRec } from "@/lib/day-server";
 import { peekItemsShared } from "@/lib/d90/store";
 import { bkkDay, buildCases, finishedAt } from "@/lib/d90/types";
-import { OFFICE_IDS, type OfficeId } from "@/lib/offices";
+import { OFFICES, OFFICE_IDS, type OfficeId } from "@/lib/offices";
 import { overstayInfo, type PersonFields } from "@/lib/today/types";
 import { DEFAULT_PRICING, extSale, runSale, withDefaults, type Pricing } from "./pricing";
 import { carKey } from "@/lib/visarun/cars";
@@ -169,6 +169,8 @@ export type DaySummary = {
   people: number; arrived: number; cancelled: number; vip: number; overstay: number; run: number; run30: number;
   byOffice: Record<string, number>;
   byAgent: Record<string, { people: number; sale: number; cost: number }>;
+  /** By kind of work, key = "group|detail" (e.g. "ต่อ 30 วัน|IT Square", "Visa run|", "วีซ่ายาว|Non-B"). A person's add-ons (VIP, fine, ย้ายเล่ม with an extension) stay with their main job. */
+  byJob: Record<string, { people: number; sale: number; cost: number }>;
   sale: number; cost: number; profit: number; collected: number; toCollect: number; waiting: number; hold: number;
   d90: number;
   jobs?: number;            // long-stay visa jobs filed that day
@@ -181,7 +183,7 @@ export function summarize(s: DayStats, p: Pricing): DaySummary {
     day: s.day, people: live.length, arrived: live.filter((r) => r.arrived).length, cancelled: s.rows.filter((r) => r.cancelled).length,
     vip: live.filter((r) => r.vip).length, overstay: live.filter((r) => r.overstayDays > 0).length,
     run: live.filter((r) => r.ns === "run").length, run30: live.filter((r) => r.run30).length,
-    byOffice: {}, byAgent: {}, sale: 0, cost: 0, profit: 0, collected: 0, toCollect: 0, waiting: 0, hold: 0, d90: s.d90,
+    byOffice: {}, byAgent: {}, byJob: {}, sale: 0, cost: 0, profit: 0, collected: 0, toCollect: 0, waiting: 0, hold: 0, d90: s.d90,
   };
   for (const r of live) {
     const key = r.ns === "run" ? "RUN" : r.office;
@@ -190,6 +192,8 @@ export function summarize(s: DayStats, p: Pricing): DaySummary {
     const a = r.agent || "ลูกค้าตรง";
     const ag = (out.byAgent[a] ??= { people: 0, sale: 0, cost: 0 });
     ag.people++; ag.sale += pr.sale; ag.cost += pr.cost;
+    const jb = (out.byJob[jobKey(r)] ??= { people: 0, sale: 0, cost: 0 });
+    jb.people++; jb.sale += pr.sale; jb.cost += pr.cost;
     out.sale += pr.sale; out.cost += pr.cost; out.collected += pr.collected;
     if (r.pay === "collect" && (r.paidHow === "" || r.paidHow === "pending")) out.toCollect += r.amount;
     if (r.pay === "collect" && r.paidHow === "waiting") out.waiting += r.amount;
@@ -197,6 +201,16 @@ export function summarize(s: DayStats, p: Pricing): DaySummary {
   }
   out.sale += s.d90 * p.sale.d90; out.cost += s.d90 * p.cost.d90;
   if (s.d90) { const ag = (out.byAgent["อาเต่า"] ??= { people: 0, sale: 0, cost: 0 }); ag.sale += s.d90 * p.sale.d90; ag.cost += s.d90 * p.cost.d90; }
+  if (s.d90) out.byJob[`${JOB_D90}|`] = { people: s.d90, sale: s.d90 * p.sale.d90, cost: s.d90 * p.cost.d90 };
   out.profit = out.sale - out.cost;
   return out;
+}
+
+export const JOB_EXT = "ต่อ 30 วัน", JOB_RUN = "Visa run", JOB_D90 = "รายงานตัว 90 วัน", JOB_LONG = "วีซ่ายาว", JOB_EXTRA = "งานนอกบอร์ด (กรอกมือ)", JOB_FIX = "ปรับราคาในบัญชีเอเจนต์";
+/** Which kind of work a board row is. */
+export function jobKey(r: StatRow): string {
+  if (r.ns === "run") return `${JOB_RUN}|${r.run30 ? "run + ต่อ 30 วัน" : "run อย่างเดียว"}`;
+  if (r.transferOnly) return "ย้ายเล่ม|";
+  if (r.office.startsWith("VFS")) return `VFS|${OFFICES[r.office]?.label ?? r.office}`;
+  return `${JOB_EXT}|${OFFICES[r.office]?.label ?? r.office}`;
 }

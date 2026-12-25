@@ -4,7 +4,7 @@
 // POST /api/stats { rebuild: "YYYY-MM-DD" }        → re-snapshots one day from the boards
 // Signed-in users only (proxy).
 import { NextRequest, NextResponse } from "next/server";
-import { addDays, bkkToday, loadPricing, savePricing, snapshotDay, statsAhead, statsRange, summarize } from "@/lib/stats/daily";
+import { addDays, bkkToday, loadPricing, savePricing, snapshotDay, statsAhead, statsRange, summarize, JOB_EXTRA, JOB_FIX, JOB_LONG } from "@/lib/stats/daily";
 import { withDefaults, type Pricing } from "@/lib/stats/pricing";
 import { jobsInRange } from "@/lib/jobs/store";
 import { extrasInRange } from "@/lib/extras/store";
@@ -50,6 +50,8 @@ export async function GET(req: NextRequest) {
       const a = j.agent || "ลูกค้าตรง";
       const ag = (d.byAgent[a] ??= { people: 0, sale: 0, cost: 0 });
       ag.people += 1; ag.sale += j.sale; ag.cost += j.cost;
+      const jb = (d.byJob[`${JOB_LONG}|${j.type || "อื่น ๆ"}`] ??= { people: 0, sale: 0, cost: 0 });
+      jb.people += 1; jb.sale += j.sale; jb.cost += j.cost;
     }
     // off-board work entered by hand on the dashboard (lump lines: people, sale, cost, counter money)
     const extras = await extrasInRange(from, to).catch(() => []);
@@ -61,6 +63,8 @@ export async function GET(req: NextRequest) {
       if (x.how !== "none") d.collected += x.sale;
       const ag = (d.byAgent[x.agent || "ลูกค้าตรง"] ??= { people: 0, sale: 0, cost: 0 });
       ag.people += x.people; ag.sale += x.sale; ag.cost += x.cost;
+      const jb = (d.byJob[`${JOB_EXTRA}|${(x.label || "").trim().slice(0, 40)}`] ??= { people: 0, sale: 0, cost: 0 });
+      jb.people += x.people; jb.sale += x.sale; jb.cost += x.cost;
     }
     // charge lines corrected by hand in an agent's ledger (a discount, a special price): the sale to that agent moves with them
     const corrections: { day: string; agent: string; diff: number; n: number }[] = [];
@@ -74,6 +78,7 @@ export async function GET(req: NextRequest) {
         d.sale += c.diff; d.profit = d.sale - d.cost;
         const ag = (d.byAgent[agent] ??= { people: 0, sale: 0, cost: 0 });
         ag.sale += c.diff;
+        (d.byJob[`${JOB_FIX}|`] ??= { people: 0, sale: 0, cost: 0 }).sale += c.diff;
         corrections.push({ day, agent, diff: c.diff, n: c.n });
       }
     }

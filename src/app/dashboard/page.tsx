@@ -212,6 +212,8 @@ export default function DashboardPage() {
         </table>
       </Card>
 
+      <JobMix days={data?.days ?? []} rangeLabel={range.label} />
+
       <AgentBalances from={range.from} to={range.to} />
 
       <ExtrasCard extras={data?.extras ?? []} defaultDay={range.to} onChanged={() => void load()} />
@@ -476,6 +478,67 @@ function TrendLines({ days, prev }: { days: DaySummary[]; prev: DaySummary[] }) 
     </svg>
   );
 }
+// ตามประเภทงาน: how many, how much sold, how much profit — and each one's share of the whole — for the range picked above
+function JobMix({ days, rangeLabel }: { days: DaySummary[]; rangeLabel: string }) {
+  const [detail, setDetail] = useState(false);
+  type Sum = { people: number; sale: number; cost: number };
+  const { groups, total } = useMemo(() => {
+    const g = new Map<string, Sum & { subs: Map<string, Sum> }>();
+    for (const d of days) for (const [key, v] of Object.entries(d.byJob ?? {})) {
+      const [name, sub = ""] = key.split("|");
+      const x = g.get(name) ?? { people: 0, sale: 0, cost: 0, subs: new Map<string, Sum>() };
+      x.people += v.people; x.sale += v.sale; x.cost += v.cost;
+      if (sub) { const y = x.subs.get(sub) ?? { people: 0, sale: 0, cost: 0 }; y.people += v.people; y.sale += v.sale; y.cost += v.cost; x.subs.set(sub, y); }
+      g.set(name, x);
+    }
+    const groups = [...g.entries()].sort((a, b) => (b[1].sale - b[1].cost) - (a[1].sale - a[1].cost));
+    return { groups, total: groups.reduce((t, [, v]) => ({ people: t.people + v.people, sale: t.sale + v.sale, cost: t.cost + v.cost }), { people: 0, sale: 0, cost: 0 }) };
+  }, [days]);
+  const share = (n: number, all: number) => (all > 0 ? `${Math.round((n / all) * 100)}%` : "–");
+  const tProfit = total.sale - total.cost;
+  const TINT = ["bg-pink-300", "bg-sky-300", "bg-lime-300", "bg-amber-300", "bg-violet-300", "bg-teal-300", "bg-rose-300", "bg-indigo-300"];
+  const row = (name: string, v: Sum, i: number, sub: boolean) => {
+    const profit = v.sale - v.cost;
+    return (
+      <tr key={`${sub ? "s" : "g"}${name}${i}`} className={`border-t border-slate-100 ${sub ? "text-slate-500" : ""}`}>
+        <td className={`py-1 ${sub ? "pl-5 text-xs" : "font-semibold"}`}>{!sub && <span className={`mr-1.5 inline-block h-2.5 w-2.5 rounded-full ${TINT[i % TINT.length]}`} />}{sub ? `↳ ${name}` : name}</td>
+        <td className="text-right tabular-nums">{v.people}</td>
+        <td className="text-right text-xs tabular-nums text-slate-500">{share(v.people, total.people)}</td>
+        <td className="text-right tabular-nums">{money(v.sale)}</td>
+        <td className="text-right text-xs tabular-nums text-slate-500">{share(v.sale, total.sale)}</td>
+        <td className={`text-right tabular-nums ${sub ? "" : "font-semibold"} ${profit < 0 ? "text-rose-600" : "text-emerald-700"}`}>{money(profit)}</td>
+        <td className="text-right text-xs tabular-nums text-slate-500">{share(profit, tProfit)}</td>
+        <td className="text-right text-xs tabular-nums text-slate-500">{v.people ? money(profit / v.people) : "–"}</td>
+      </tr>
+    );
+  };
+  return (
+    <Card title={`ตามประเภทงาน · ${rangeLabel}`}>
+      {tProfit > 0 && (
+        <div className="mb-2 flex h-4 w-full overflow-hidden rounded-full bg-slate-100" title="สัดส่วนกำไรของแต่ละประเภทงาน">
+          {groups.map(([name, v], i) => { const w = Math.max(0, ((v.sale - v.cost) / tProfit) * 100); return w > 0 ? <div key={name} className={TINT[i % TINT.length]} style={{ width: `${w}%` }} title={`${name} ${Math.round(w)}%`} /> : null; })}
+        </div>
+      )}
+      <div className="overflow-x-auto">
+        <table className="w-full text-sm">
+          <thead><tr className="text-left text-xs text-slate-400"><th>ประเภทงาน</th><th className="text-right">จำนวน</th><th className="text-right">% งาน</th><th className="text-right">ยอดขาย</th><th className="text-right">% ยอด</th><th className="text-right">กำไร</th><th className="text-right">% กำไร</th><th className="text-right">กำไร/งาน</th></tr></thead>
+          <tbody>
+            {groups.flatMap(([name, v], i) => [row(name, v, i, false), ...(detail ? [...v.subs.entries()].sort((a, b) => b[1].people - a[1].people).map(([s, sv], k) => row(s, sv, i * 100 + k, true)) : [])])}
+            {groups.length === 0 && <tr><td colSpan={8} className="py-2 text-center text-slate-400">ยังไม่มีข้อมูลในช่วงนี้</td></tr>}
+          </tbody>
+          {groups.length > 0 && (
+            <tfoot><tr className="border-t-2 border-slate-200 font-semibold"><td className="py-1">รวม</td><td className="text-right tabular-nums">{total.people}</td><td /><td className="text-right tabular-nums">{money(total.sale)}</td><td /><td className={`text-right tabular-nums ${tProfit < 0 ? "text-rose-600" : "text-emerald-700"}`}>{money(tProfit)}</td><td /><td className="text-right text-xs tabular-nums text-slate-500">{total.people ? money(tProfit / total.people) : "–"}</td></tr></tfoot>
+          )}
+        </table>
+      </div>
+      <div className="mt-2 flex flex-wrap items-center gap-2 text-[11px] text-slate-500">
+        <button className="rounded-full bg-white px-3 py-1 text-xs font-semibold text-slate-600 ring-1 ring-slate-200 hover:bg-slate-50" onClick={() => setDetail((x) => !x)}>{detail ? "ซ่อนรายละเอียด ▲" : "แยกตามด่าน / ชนิดวีซ่า ▼"}</button>
+        <span>จำนวน = คน (90 วัน = ใบ) · VIP ค่าปรับ และย้ายเล่มที่ทำพร้อมต่อวีซ่า นับรวมในงานหลักของลูกค้าคนนั้น · เปลี่ยนช่วงเวลาได้ที่ปุ่มด้านบนสุด</span>
+      </div>
+    </Card>
+  );
+}
+
 function Card({ title, children }: { title: string; children: React.ReactNode }) {
   return <section className="mb-3 rounded-xl border border-slate-200 bg-white p-3"><h2 className="mb-2 text-sm font-semibold text-slate-700">{title}</h2>{children}</section>;
 }
