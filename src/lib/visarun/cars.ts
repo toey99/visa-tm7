@@ -6,7 +6,7 @@
 // for at the airport. Photos live in public/cars/.
 
 export type Car = {
-  id: string;        // stored on the person ("1".."12")
+  id: string;        // stored on the person ("1".."13")
   name: string;      // make/model shown on the card
   plate: string;     // licence plate as printed
   province: string;  // plate province
@@ -30,6 +30,7 @@ export const CARS: Car[] = [
   { id: "10", name: "Toyota Altis แท็กซี่", plate: "ทข 285", province: "เชียงราย", color: "สีเหลือง-ฟ้า", colorZh: "黄蓝色(出租车)", image: "/cars/taxi285.jpg", seats: 4, accent: "#2563eb" },
   { id: "11", name: "Isuzu D-Max 4 ประตู", plate: "8784", province: "", color: "สีเทา ป้ายแดง", colorZh: "灰色皮卡(红色车牌)", image: "/cars/dmax8784.jpg", seats: 4, accent: "#0d9488" },
   { id: "12", name: "Jaecoo EV", plate: "ขน 9986", province: "เชียงราย", color: "สีขาว", colorZh: "白色", image: "/cars/jaecoo9986.jpg", seats: 4, accent: "#c026d3" },
+  { id: "13", name: "Toyota Prius แท็กซี่", plate: "ทข 304", province: "เชียงราย", color: "สีเหลือง-น้ำเงิน", colorZh: "黄蓝色(出租车)", image: "/cars/taxi304.jpg", seats: 4, accent: "#ea580c" },
 ];
 
 export function carById(id: string | undefined): Car | undefined {
