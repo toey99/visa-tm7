@@ -1,7 +1,8 @@
 "use client";
 // /todo — 📝 งานค้าง: what must be done today, what is late, what is coming
 import { useCallback, useEffect, useMemo, useState } from "react";
-import type { Todo } from "@/lib/todo/store";
+import type { Box, Todo } from "@/lib/todo/store";
+import Planner, { type PlannerTab } from "./Planner";
 
 const WD = ["อา", "จ", "อ", "พ", "พฤ", "ศ", "ส"];
 const addDays = (d: string, n: number) => { const t = new Date(`${d}T00:00:00Z`); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
@@ -16,21 +17,33 @@ export default function TodoPage() {
   const [text, setText] = useState(""), [due, setDue] = useState(""), [time, setTime] = useState(""), [note, setNote] = useState("");
   const [showDone, setShowDone] = useState(false);
   const [hm, setHm] = useState(nowHM());
+  // which list is open (office / own) and which tab — remembered on this device
+  const [box, setBoxState] = useState<Box>("work");
+  const [tab, setTabState] = useState<"todo" | PlannerTab>("todo");
+  useEffect(() => {
+    try {
+      const b = localStorage.getItem("todo.box"), t = localStorage.getItem("todo.tab");
+      if (b === "me") setBoxState("me");
+      if (t === "cal" || t === "habit" || t === "note" || t === "refl") setTabState(t);
+    } catch { /* private mode */ }
+  }, []);
+  const setBox = (b: Box) => { if (b !== box) setItems([]); setBoxState(b); try { localStorage.setItem("todo.box", b); } catch { /* ignore */ } };
+  const setTab = (t: "todo" | PlannerTab) => { setTabState(t); try { localStorage.setItem("todo.tab", t); } catch { /* ignore */ } };
 
   const load = useCallback(async () => {
     try {
-      const r = await fetch("/api/todo", { cache: "no-store" });
+      const r = await fetch(`/api/todo?box=${box}`, { cache: "no-store" });
       const j = (await r.json()) as { items?: Todo[]; today?: string; error?: string };
       if (!r.ok) throw new Error(j.error || `HTTP ${r.status}`);
       setItems(j.items ?? []); setToday(j.today ?? ""); setDue((d) => d || j.today || ""); setErr("");
     } catch (e) { setErr(e instanceof Error ? e.message : String(e)); }
-  }, []);
+  }, [box]);
   useEffect(() => { void load(); const t = setInterval(() => { setHm(nowHM()); void load(); }, 60_000); return () => clearInterval(t); }, [load]);
 
   async function post(body: unknown) {
     setBusy(true);
     try {
-      const r = await fetch("/api/todo", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      const r = await fetch("/api/todo", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...(body as object), box }) });
       const j = (await r.json()) as { error?: string };
       if (!r.ok) throw new Error(j.error || `HTTP ${r.status}`);
       await load();
@@ -89,8 +102,19 @@ export default function TodoPage() {
 
   return (
     <main className="mx-auto w-full max-w-2xl px-3 pb-24 pt-4 sm:px-6">
+      <div className="mb-2 grid grid-cols-2 gap-1 rounded-2xl bg-slate-100 p-1 text-sm font-extrabold">
+        {([["work", "🏢 งานออฟฟิศ (เห็นทั้งสองคน)"], ["me", "🌷 ส่วนตัว (เห็นคนเดียว)"]] as const).map(([b, label]) => (
+          <button key={b} type="button" onClick={() => setBox(b)} aria-pressed={box === b} className={`rounded-xl px-2 py-2 ${box === b ? (b === "work" ? "bg-amber-400 text-white" : "bg-pink-500 text-white") : "text-slate-500"}`}>{label}</button>
+        ))}
+      </div>
+      <div className="mb-3 grid grid-cols-5 gap-1 text-xs font-extrabold sm:text-sm">
+        {([["todo", "📝 งานค้าง"], ["cal", "🗓 ปฏิทิน"], ["habit", "🔁 นิสัย"], ["note", "📒 โน้ต"], ["refl", "🧭 ทบทวน"]] as const).map(([t, label]) => (
+          <button key={t} type="button" onClick={() => setTab(t)} aria-pressed={tab === t} className={`rounded-xl px-1 py-2 ${tab === t ? "bg-violet-500 text-white" : "bg-white text-slate-600 ring-1 ring-slate-200"}`}>{label}</button>
+        ))}
+      </div>
+      {tab !== "todo" ? <Planner tab={tab} box={box} today={today} items={items} onAddOn={(d) => { setDue(d); setTab("todo"); }} /> : (<>
       <div className="rounded-2xl bg-gradient-to-r from-amber-100 via-pink-100 to-violet-100 p-4">
-        <h1 className="text-xl font-extrabold text-slate-800">📝 งานค้าง</h1>
+        <h1 className="text-xl font-extrabold text-slate-800">📝 งานค้าง{box === "me" ? " · ส่วนตัว" : ""}</h1>
         <p className="text-sm text-slate-600">จดงานที่ต้องทำวันนี้ไว้ที่นี่ — ป้ายแดงบนเมนูจะเตือนทุกหน้าจนกว่าจะติ๊กเสร็จ</p>
         <div className="mt-3 space-y-2">
           <input value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") void add(); }} placeholder="ต้องทำอะไร เช่น อีเมลจองวันนัดติดสติกเกอร์วีซ่า" className="w-full rounded-xl border-2 border-white bg-white px-3 py-2 text-base font-semibold outline-none focus:border-pink-300" />
@@ -114,6 +138,7 @@ export default function TodoPage() {
           {showDone && <div className="mt-2 space-y-2">{g.done.map((t) => <Row key={t.id} t={t} tone="done" />)}</div>}
         </div>
       )}
+      </>)}
     </main>
   );
 }
