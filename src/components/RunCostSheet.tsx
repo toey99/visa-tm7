@@ -53,9 +53,13 @@ const RunCostSheet = forwardRef<HTMLDivElement, { rows: RunCostRow[]; date: stri
   const rate = pricing.cost.runPerHead;
 
   // per-car subtotal rows interleaved
-  const groups = carsUsed.map((c) => ({ car: c, items: priced.filter((x) => x.r.carId === c.id) }));
+  // a car that goes out twice (รอบ 1 / รอบ 2) is two trips: each gets its own block and its own total
+  const twoRounds = (id: string) => rows.some((r) => r.carId === id && r.trip === "2") && rows.some((r) => r.carId === id && r.trip !== "2");
+  const roundOf = (id: string, trip: string) => (trip === "2" ? " รอบ 2" : twoRounds(id) ? " รอบ 1" : "");
+  const groups = carsUsed.flatMap((c) => ["", "2"].map((trip) => ({ car: c, trip, items: priced.filter((x) => x.r.carId === c.id && (x.r.trip === "2" ? "2" : "") === trip) })).filter((g) => g.items.length > 0));
+  const trips = groups.length;
   const noCar = priced.filter((x) => !x.r.carId);
-  if (noCar.length) groups.push({ car: { id: "", name: "ไม่ระบุรถ", plate: "", color: "", colorZh: "", province: "", image: "", seats: 4, accent: "#64748b" }, items: noCar });
+  if (noCar.length) groups.push({ trip: "", car: { id: "", name: "ไม่ระบุรถ", plate: "", color: "", colorZh: "", province: "", image: "", seats: 4, accent: "#64748b" }, items: noCar });
 
   let idx = 0;
   return (
@@ -66,7 +70,7 @@ const RunCostSheet = forwardRef<HTMLDivElement, { rows: RunCostRow[]; date: stri
           <div style={{ fontSize: 12, color: "#9a3412", marginTop: 2 }}>ค่าเหมาต่อหัวตามจำนวนคนในรถ: 1 คน {n(rate[1])} · 2 คน {n(rate[2])} · 3 คน {n(rate[3])} · 4 คน {n(rate[4])}{anyExt ? ` · ต่อ 30 วัน +${n(pricing.cost.run30)}` : ""}{anyKh ? ` · 🐻 +${n(pricing.cost.cambodia)}` : ""}{anyLao ? ` · 🇮🇳 วีซ่าลาว +${n(pricing.cost.runIndian)}` : ""}{anyFine ? ` · 🐢 ค่าปรับ ${n(pricing.cost.overstayBaseRun ?? 0)} + ${n(pricing.cost.overstayPerDay)}/วัน` : ""}</div>
         </div>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", justifyContent: "flex-end" }}>
-          {carsUsed.map((c) => { const k = rows.filter((r) => r.carId === c.id).length; const t = CAR_TINT[c.id] ?? { bg: "#f1f5f9", edge: "#cbd5e1" }; return <span key={c.id} style={{ background: t.bg, border: `2px solid ${t.edge}`, borderRadius: 999, padding: "3px 12px", fontSize: 13, fontWeight: 700 }}>{c.color} {c.plate.replace(/\D/g, "")} · {k} คน</span>; })}
+          {groups.filter((g) => g.car.id).map(({ car: c, trip, items }) => { const k = items.length; const t = CAR_TINT[c.id] ?? { bg: "#f1f5f9", edge: "#cbd5e1" }; return <span key={`${c.id}|${trip}`} style={{ background: t.bg, border: `2px solid ${t.edge}`, borderRadius: 999, padding: "3px 12px", fontSize: 13, fontWeight: 700 }}>{c.color} {c.plate.replace(/\D/g, "")}{roundOf(c.id, trip)} · {k} คน</span>; })}
         </div>
       </div>
 
@@ -80,14 +84,14 @@ const RunCostSheet = forwardRef<HTMLDivElement, { rows: RunCostRow[]; date: stri
           const t = CAR_TINT[g.car.id];
           const sub = g.items.reduce((s, x) => s + x.c.total, 0);
           return (
-            <div key={g.car.id || "none"}>
+            <div key={`${g.car.id || "none"}|${g.trip}`}>
               {g.items.map(({ r, c }) => {
                 idx++;
                 return (
                   <div key={idx} style={{ display: "grid", gridTemplateColumns: cols, alignItems: "center", background: t?.bg ?? "#f8fafc", borderLeft: `6px solid ${t?.edge ?? "#cbd5e1"}`, borderBottom: "1px solid #f1e4d8" }}>
                     <div style={{ ...td, textAlign: "center", fontWeight: 700, color: "#475569" }}>{idx}</div>
                     <div style={{ ...td, textAlign: "left" }}><span style={{ fontWeight: 700, fontFamily: "'Courier New', ui-monospace, monospace" }}>{r.name || "—"}</span>{r.cn ? <span style={{ marginLeft: 8, color: "#334155" }}>{r.cn}</span> : null}{r.indian ? <span style={{ marginLeft: 8 }}>🇮🇳</span> : null}</div>
-                    <div style={{ ...td, textAlign: "left" }}>{g.car.id ? `${g.car.color} ${g.car.plate.replace(/\D/g, "")}${r.trip === "2" ? " รอบ 2" : ""}` : "—"}</div>
+                    <div style={{ ...td, textAlign: "left" }}>{g.car.id ? `${g.car.color} ${g.car.plate.replace(/\D/g, "")}${roundOf(g.car.id, g.trip)}` : "—"}</div>
                     <div style={{ ...td, textAlign: "center" }}>{r.carSize || "—"}</div>
                     <div style={td}>{n(c.base)}</div>
                     {anyExt && <div style={{ ...td, color: "#c2410c" }}>{n(c.ext)}</div>}
@@ -100,7 +104,7 @@ const RunCostSheet = forwardRef<HTMLDivElement, { rows: RunCostRow[]; date: stri
                 );
               })}
               <div style={{ display: "grid", gridTemplateColumns: cols, alignItems: "center", background: "#fafafa", borderLeft: `6px solid ${t?.edge ?? "#cbd5e1"}`, borderBottom: "2px solid #e7d5c6", color: "#7c2d12", fontWeight: 800 }}>
-                <div></div><div style={{ ...td, textAlign: "left", fontSize: 13 }}>รวม {g.car.id ? `${g.car.name} ${g.car.plate}` : "ไม่ระบุรถ"} · {g.items.length} คน</div>
+                <div></div><div style={{ ...td, textAlign: "left", fontSize: 13 }}>รวม {g.car.id ? `${g.car.name} ${g.car.plate}${roundOf(g.car.id, g.trip)}` : "ไม่ระบุรถ"} · {g.items.length} คน</div>
                 <div></div><div></div><div></div>{anyExt && <div></div>}{anyKh && <div></div>}{anyLao && <div></div>}{anyFine && <div></div>}{anyWet && <div></div>}
                 <div style={{ ...td, fontSize: 16 }}>{n(sub)}</div>
               </div>
@@ -108,7 +112,7 @@ const RunCostSheet = forwardRef<HTMLDivElement, { rows: RunCostRow[]; date: stri
           );
         })}
         <div style={{ display: "grid", gridTemplateColumns: "1fr 220px 180px", alignItems: "center", background: "#7c2d12", color: "#fff", padding: "10px 14px", gap: 8 }}>
-          <div style={{ fontSize: 15, fontWeight: 700 }}>รวมต้นทุนด่านวันนี้ · {rows.length} คน · {carsUsed.length} คัน</div>
+          <div style={{ fontSize: 15, fontWeight: 700 }}>รวมต้นทุนด่านวันนี้ · {rows.length} คน · {carsUsed.length} คัน{trips > carsUsed.length ? ` (${trips} เที่ยว)` : ""}</div>
           <div style={{ textAlign: "right", fontSize: 13, opacity: 0.9 }}>{cash ? `เงินสดที่คนขับเก็บ ${n(cash)}` : ""}</div>
           <div style={{ textAlign: "right", fontSize: 24, fontWeight: 900, fontVariantNumeric: "tabular-nums" }}>{n(total)}</div>
         </div>
