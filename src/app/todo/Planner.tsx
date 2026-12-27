@@ -4,6 +4,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { Box, Todo } from "@/lib/todo/store";
 import type { Planner as PlannerData, Note } from "@/lib/todo/planner";
+import type { Moment } from "@/lib/todo/moments";
 
 export type PlannerTab = "cal" | "habit" | "note" | "refl";
 const WD = ["อา", "จ", "อ", "พ", "พฤ", "ศ", "ส"];
@@ -17,7 +18,7 @@ const card = "rounded-2xl border-2 border-white bg-white/90 p-3 shadow-sm";
 const navBtn = "h-9 w-9 shrink-0 rounded-full bg-white text-lg font-bold text-slate-600 ring-1 ring-slate-200 disabled:opacity-30";
 const field = "w-full rounded-xl border-2 border-slate-100 bg-white px-3 py-2 text-base outline-none focus:border-pink-300";
 
-export default function Planner({ tab, box, today, items, onAddOn }: { tab: PlannerTab; box: Box; today: string; items: Todo[]; onAddOn: (day: string) => void }) {
+export default function Planner({ tab, box, today, items, moments, onAddOn }: { tab: PlannerTab; box: Box; today: string; items: Todo[]; moments: Moment[]; onAddOn: (day: string) => void }) {
   const [p, setP] = useState<PlannerData>(EMPTY);
   const [loaded, setLoaded] = useState(false);
   const [err, setErr] = useState("");
@@ -48,7 +49,7 @@ export default function Planner({ tab, box, today, items, onAddOn }: { tab: Plan
   return (
     <div className="mt-3">
       {err && <p className="mb-3 rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">ผิดพลาด: {err}</p>}
-      {tab === "cal" && <Cal today={today} items={items} onAddOn={onAddOn} />}
+      {tab === "cal" && <Cal today={today} items={items} moments={moments} onAddOn={onAddOn} />}
       {tab !== "cal" && !loaded && !err && <p className="mt-6 text-center text-sm text-slate-500">กำลังโหลด…</p>}
       {tab === "habit" && loaded && <Habits p={p} today={today} busy={busy} post={post} />}
       {tab === "note" && loaded && <Notes p={p} busy={busy} post={post} />}
@@ -60,7 +61,7 @@ export default function Planner({ tab, box, today, items, onAddOn }: { tab: Plan
 type Post = (body: Record<string, unknown>) => Promise<boolean>;
 
 // ---------- ปฏิทิน: the task list laid out on a month ----------
-function Cal({ today, items, onAddOn }: { today: string; items: Todo[]; onAddOn: (day: string) => void }) {
+function Cal({ today, items, moments, onAddOn }: { today: string; items: Todo[]; moments: Moment[]; onAddOn: (day: string) => void }) {
   const [month, setMonth] = useState(today.slice(0, 7));
   const [sel, setSel] = useState(today);
   const byDay = useMemo(() => {
@@ -68,6 +69,12 @@ function Cal({ today, items, onAddOn }: { today: string; items: Todo[]; onAddOn:
     for (const t of items) { const a = m.get(t.due); if (a) a.push(t); else m.set(t.due, [t]); }
     return m;
   }, [items]);
+  const flights = useMemo(() => {
+    const m = new Map<string, Moment[]>();
+    for (const x of moments) { const a = m.get(x.day); if (a) a.push(x); else m.set(x.day, [x]); }
+    return m;
+  }, [moments]);
+  const landings = flights.get(sel) ?? [];
   const first = `${month}-01`;
   const start = addDays(first, -utc(first).getUTCDay());
   const cells = Array.from({ length: 42 }, (_, i) => addDays(start, i));
@@ -88,7 +95,7 @@ function Cal({ today, items, onAddOn }: { today: string; items: Todo[]; onAddOn:
             const ts = byDay.get(d) ?? [], open = ts.filter((t) => !t.done).length, late = open > 0 && d < today;
             return (
               <button key={d} type="button" onClick={() => { setSel(d); setMonth(d.slice(0, 7)); }} className={`flex flex-col items-center rounded-xl py-1 ${d === sel ? "bg-pink-500 text-white" : d === today ? "bg-amber-100 text-amber-900" : d.slice(0, 7) !== month ? "text-slate-300" : "text-slate-700"}`}>
-                <span className="text-sm font-bold">{Number(d.slice(8, 10))}</span>
+                <span className="text-sm font-bold">{Number(d.slice(8, 10))}{flights.has(d) ? " ✈️" : ""}</span>
                 <span className={`h-4 text-[10px] font-extrabold leading-4 ${d === sel ? "text-white" : late ? "text-pink-600" : "text-violet-600"}`}>{open > 0 ? `${open} งาน` : ts.length > 0 ? "✓" : ""}</span>
               </button>
             );
@@ -101,7 +108,17 @@ function Cal({ today, items, onAddOn }: { today: string; items: Todo[]; onAddOn:
           <h2 className="flex-1 text-sm font-extrabold text-slate-700">{sel === today ? "วันนี้" : nice(sel)} · {list.length} งาน</h2>
           <button type="button" onClick={() => onAddOn(sel)} className="rounded-xl bg-pink-500 px-3 py-1.5 text-sm font-extrabold text-white">+ เพิ่มงานวันนี้</button>
         </div>
-        {list.length === 0 ? <p className="mt-2 text-sm text-slate-500">ยังไม่มีงานในวันนี้</p> : (
+        {landings.length > 0 && (
+          <ul className="mt-2 space-y-1.5">
+            {landings.map((m) => (
+              <li key={`${m.time}|${m.flight}`} className="rounded-xl bg-sky-50 p-2 text-sm">
+                <span className="font-extrabold text-sky-800">✈️ {m.time || "ยังไม่ใส่เวลา"} เครื่องลงเชียงราย{m.flight ? ` · ${m.flight}` : ""} · {m.count} คน</span>
+                {m.names.length > 0 && <span className="block break-words text-xs text-slate-500">{m.names.join(", ")}</span>}
+              </li>
+            ))}
+          </ul>
+        )}
+        {list.length === 0 ? <p className="mt-2 text-sm text-slate-500">{landings.length > 0 ? "ไม่มีงานค้างอื่นในวันนี้" : "ยังไม่มีงานในวันนี้"}</p> : (
           <ul className="mt-2 space-y-1.5">
             {list.map((t) => (
               <li key={t.id} className="flex items-start gap-2 text-sm">

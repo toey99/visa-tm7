@@ -52,7 +52,7 @@ export const SECTIONS: Section[] = [
 const SITE_LABEL = process.env.NEXT_PUBLIC_SITE_LABEL ?? "";
 // 📝 tasks waiting today (or left over) — shown on every page until they are ticked off
 function TodoPill({ path }: { path: string }) {
-  const [n, setN] = useState<{ due: number; late: number } | null>(null);
+  const [n, setN] = useState<{ due: number; late: number; flight?: { time: string; flight: string; count: number; soon: boolean } } | null>(null);
   useEffect(() => {
     let off = false;
     const load = () => fetch("/api/todo?count=1", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((j) => { if (!off && j) setN(j); }).catch(() => {});
@@ -60,8 +60,13 @@ function TodoPill({ path }: { path: string }) {
     const t = setInterval(load, 120_000);
     return () => { off = true; clearInterval(t); };
   }, [path]);
-  if (!n || n.due === 0) return null;
-  return <a href="/todo" className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-extrabold text-white ${n.late > 0 ? "animate-pulse bg-red-500" : "bg-amber-500"}`}>📝 งานค้าง {n.due}</a>;
+  if (!n || (n.due === 0 && !n.flight)) return null;
+  return (
+    <>
+      {n.flight && <a href="/todo" title={`visa run ${n.flight.flight} เครื่องลงเชียงราย ${n.flight.time}`} className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-extrabold text-white ${n.flight.soon ? "animate-pulse bg-sky-600" : "bg-sky-400"}`}>✈️ ลง {n.flight.time} · {n.flight.count} คน</a>}
+      {n.due > 0 && <a href="/todo" className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-extrabold text-white ${n.late > 0 ? "animate-pulse bg-red-500" : "bg-amber-500"}`}>📝 งานค้าง {n.due}</a>}
+    </>
+  );
 }
 
 // The old address still opens the old copy of the data. Work entered there does NOT reach the

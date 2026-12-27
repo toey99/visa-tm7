@@ -1,10 +1,11 @@
 // GET  /api/todo[?box=me]        → { items, today }      (box "me" = the signed-in account's own list)
-// GET  /api/todo?count=1         → { due, late }         (header pill: office list + own list)
+// GET  /api/todo?count=1         → { due, late, flight? } (header pill: office list + own list, and today's next visa-run landing)
 // POST /api/todo { item }        → add / change one task
 // POST /api/todo { delete: id }  → remove
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/auth";
-import { bkkDay, listTodos, meDir, pendingNow, removeTodo, saveTodo, WORK_DIR, type Todo } from "@/lib/todo/store";
+import { bkkDay, bkkTime, listTodos, meDir, pendingNow, removeTodo, saveTodo, WORK_DIR, type Todo } from "@/lib/todo/store";
+import { landingNow, runMoments } from "@/lib/todo/moments";
 
 export const runtime = "nodejs";
 const s = (v: unknown, max = 300) => String(v ?? "").trim().slice(0, max);
@@ -23,7 +24,9 @@ export async function GET(req: NextRequest) {
     if (req.nextUrl.searchParams.get("count")) {
       const email = await myEmail();
       const [work, mine] = await Promise.all([listTodos(), email ? listTodos(meDir(email)) : Promise.resolve([])]);
-      return NextResponse.json(pendingNow([...work, ...mine]), noStore);
+      // the landing is an extra: if the run boards cannot be read, the task count still shows
+      const flight = await runMoments(1).then((r) => landingNow(r.moments, r.today, bkkTime())).catch(() => undefined);
+      return NextResponse.json({ ...pendingNow([...work, ...mine]), flight }, noStore);
     }
     const items = await listTodos(await dirFor(req.nextUrl.searchParams.get("box")));
     return NextResponse.json({ items, today: bkkDay() }, noStore);

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { Box, Todo } from "@/lib/todo/store";
 import Planner, { type PlannerTab } from "./Planner";
+import type { Moment } from "@/lib/todo/moments";
 
 const WD = ["อา", "จ", "อ", "พ", "พฤ", "ศ", "ส"];
 const addDays = (d: string, n: number) => { const t = new Date(`${d}T00:00:00Z`); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
@@ -17,6 +18,15 @@ export default function TodoPage() {
   const [text, setText] = useState(""), [due, setDue] = useState(""), [time, setTime] = useState(""), [note, setNote] = useState("");
   const [showDone, setShowDone] = useState(false);
   const [hm, setHm] = useState(nowHM());
+  // ⏰ booked-ahead moments (visa-run landings), read from the run boards — office box only
+  const [moments, setMoments] = useState<Moment[]>([]);
+  useEffect(() => {
+    let off = false;
+    const get = () => fetch("/api/todo/moments?days=45", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((j: { moments?: Moment[] } | null) => { if (!off && j?.moments) setMoments(j.moments); }).catch(() => {});
+    void get();
+    const t = setInterval(get, 600_000);
+    return () => { off = true; clearInterval(t); };
+  }, []);
   // which list is open (office / own) and which tab — remembered on this device
   const [box, setBoxState] = useState<Box>("work");
   const [tab, setTabState] = useState<"todo" | PlannerTab>("todo");
@@ -112,7 +122,7 @@ export default function TodoPage() {
           <button key={t} type="button" onClick={() => setTab(t)} aria-pressed={tab === t} className={`rounded-xl px-1 py-2 ${tab === t ? "bg-violet-500 text-white" : "bg-white text-slate-600 ring-1 ring-slate-200"}`}>{label}</button>
         ))}
       </div>
-      {tab !== "todo" ? <Planner tab={tab} box={box} today={today} items={items} onAddOn={(d) => { setDue(d); setTab("todo"); }} /> : (<>
+      {tab !== "todo" ? <Planner tab={tab} box={box} today={today} items={items} moments={box === "work" ? moments : []} onAddOn={(d) => { setDue(d); setTab("todo"); }} /> : (<>
       <div className="rounded-2xl bg-gradient-to-r from-amber-100 via-pink-100 to-violet-100 p-4">
         <h1 className="text-xl font-extrabold text-slate-800">📝 งานค้าง{box === "me" ? " · ส่วนตัว" : ""}</h1>
         <p className="text-sm text-slate-600">จดงานที่ต้องทำวันนี้ไว้ที่นี่ — ป้ายแดงบนเมนูจะเตือนทุกหน้าจนกว่าจะติ๊กเสร็จ</p>
@@ -128,6 +138,29 @@ export default function TodoPage() {
         </div>
       </div>
       {err && <p className="mt-3 rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">ผิดพลาด: {err}</p>}
+      {box === "work" && today && (() => {
+        const tmr = addDays(today, 1), near = moments.filter((m) => m.day === today || m.day === tmr);
+        if (!near.length) return null;
+        return (
+          <section className="mt-4 rounded-2xl border-2 border-sky-200 bg-sky-50 p-3">
+            <h2 className="text-sm font-extrabold text-sky-800">⏰ เวลาสำคัญ — ต้องติดต่อเราได้</h2>
+            <ul className="mt-1.5 space-y-1.5">
+              {near.map((m) => {
+                const passed = m.day === today && !!m.time && m.time <= hm;
+                return (
+                  <li key={`${m.day}|${m.time}|${m.flight}`} className={`flex items-start gap-2 rounded-xl bg-white p-2 text-sm ${passed ? "opacity-60" : ""}`}>
+                    <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-extrabold ${m.day === today ? "bg-sky-600 text-white" : "bg-sky-100 text-sky-800"}`}>{m.day === today ? "วันนี้" : "พรุ่งนี้"} {m.time || "ยังไม่ใส่เวลา"}</span>
+                    <span className="min-w-0 flex-1">
+                      <span className="font-bold text-slate-800">✈️ visa run เครื่องลงเชียงราย{m.flight ? ` · ${m.flight}` : ""} · {m.count} คน{passed ? " (ลงแล้ว)" : ""}</span>
+                      {m.names.length > 0 && <span className="block break-words text-xs text-slate-500">{m.names.join(", ")}</span>}
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        );
+      })()}
       {today && g.late.length + g.now.length + g.next.length === 0 && <p className="mt-6 text-center text-sm text-slate-500">🎉 ไม่มีงานค้าง</p>}
       <Group title="⚠ ค้างจากวันก่อน" list={g.late} tone="late" cls="text-pink-600" />
       <Group title="📌 วันนี้" list={g.now} tone="now" cls="text-amber-700" />
