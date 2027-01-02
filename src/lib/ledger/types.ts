@@ -104,6 +104,9 @@ export const PRICE_LABELS: Record<keyof Prices, string> = {
 
 export type LedgerConfig = {
   prices: Prices;
+  /** Earlier price lists: `prices` held up to and including `until` (YYYY-MM-DD). A price change with a start
+   *  date files the list it replaces here, so reopening or first reading an older day never re-prices it. */
+  before?: { until: string; prices: Prices }[];
   opening: { day: string; amount: number };   // YYYY-MM-DD, balance at the START of that day (positive = agent's money with us)
   lineGroupId?: string;                       // where "📋 ตัดจบ" is pushed
   updatedAt?: string;
@@ -398,4 +401,10 @@ export function statementTable(agent: string, s: Statement): (string | number)[]
   out.push(["", T.totalReceived, "", "", "", s.received, ""]);
   out.push(["", `${s.due < 0 ? T.credit : T.due} (THB)`, "", "", "", "", Math.abs(s.due)]);
   return out;
+}
+
+/** The price list in force on a day: the earliest filed list that still covers it, else the current one. */
+export function pricesOn(cfg: Pick<LedgerConfig, "prices" | "before">, day: string): Prices {
+  const hit = (cfg.before ?? []).filter((b) => b.until >= day).sort((a, b) => (a.until < b.until ? -1 : 1))[0];
+  return hit ? hit.prices : cfg.prices;
 }

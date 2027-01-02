@@ -7,7 +7,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { linePush } from "@/lib/d90/line";
 import { loadConfig } from "@/lib/d90/store";
 import { ledgerRange, loadLedgerConfig, ReopenNeedsConfirm, safeDay, saveLedgerConfig, updateDay } from "@/lib/ledger/server";
-import { bkkToday, closingText, DEFAULT_PRICES, isLedgerBook, type Adjustment, type LedgerConfig, type Prices } from "@/lib/ledger/types";
+import { addDays, bkkToday, closingText, DEFAULT_PRICES, isLedgerBook, pricesOn, type Adjustment, type LedgerConfig, type Prices } from "@/lib/ledger/types";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -42,7 +42,7 @@ type Body = {
   force?: boolean;            // reopen even though the day's figures will change
   restore?: boolean;          // put back the figures that were locked before the last reopen
   send?: boolean;
-  config?: { prices?: Partial<Prices>; opening?: { day: string; amount: number }; lineGroupId?: string };
+  config?: { prices?: Partial<Prices>; opening?: { day: string; amount: number }; lineGroupId?: string; effectiveFrom?: string };   // effectiveFrom: the changed prices start that day; the list they replace is kept for the days before
 };
 
 export async function POST(req: NextRequest) {
@@ -63,7 +63,15 @@ export async function POST(req: NextRequest) {
       const opening = body.config.opening && safeDay(body.config.opening.day) && Number.isFinite(Number(body.config.opening.amount))
         ? { day: body.config.opening.day, amount: Number(body.config.opening.amount) }
         : cfg.opening;
-      const next: LedgerConfig = { ...cfg, prices, opening, lineGroupId: body.config.lineGroupId === undefined ? cfg.lineGroupId : (body.config.lineGroupId || undefined) };
+      // a price change with a start date: file the list being replaced for every day before it (an existing entry for that date stays)
+      const from = safeDay(body.config.effectiveFrom);
+      const changed = (Object.keys(DEFAULT_PRICES) as (keyof Prices)[]).some((k) => prices[k] !== cfg.prices[k]);
+      let before = cfg.before;
+      if (from && changed) {
+        const until = addDays(from, -1);
+        if (!(before ?? []).some((b) => b.until === until)) before = [...(before ?? []), { until, prices: { ...cfg.prices } }].sort((a, b) => (a.until < b.until ? -1 : 1));
+      }
+      const next: LedgerConfig = { ...cfg, prices, ...(before?.length ? { before } : {}), opening, lineGroupId: body.config.lineGroupId === undefined ? cfg.lineGroupId : (body.config.lineGroupId || undefined) };
       await saveLedgerConfig(book, next);
       cfg = next;
     }
@@ -71,7 +79,7 @@ export async function POST(req: NextRequest) {
     const day = safeDay(body.day);
     if (day && (body.adjustments || body.overrides || typeof body.note === "string" || body.close || body.reopen || body.restore)) {
       try {
-        await updateDay(book, day, { adjustments: body.adjustments, overrides: body.overrides, note: body.note, close: body.close, reopen: body.reopen, force: body.force, restore: body.restore }, cfg.prices);
+        await updateDay(book, day, { adjustments: body.adjustments, overrides: body.overrides, note: body.note, close: body.close, reopen: body.reopen, force: body.force, restore: body.restore }, pricesOn(cfg, day));
       } catch (e) {
         if (e instanceof ReopenNeedsConfirm) return NextResponse.json({ error: "reopen-changes-figures", needConfirm: { was: e.was, now: e.now } }, { status: 409 });
         throw e;

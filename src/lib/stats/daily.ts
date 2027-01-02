@@ -13,7 +13,7 @@ import { peekItemsShared } from "@/lib/d90/store";
 import { bkkDay, buildCases, finishedAt } from "@/lib/d90/types";
 import { OFFICES, OFFICE_IDS, type OfficeId } from "@/lib/offices";
 import { overstayInfo, type PersonFields } from "@/lib/today/types";
-import { DEFAULT_PRICING, extSale, runSale, withDefaults, type Pricing } from "./pricing";
+import { DEFAULT_PRICING, extSale, pricingOn, runSale, withDefaults, type Pricing } from "./pricing";
 import { carKey } from "@/lib/visarun/cars";
 
 export type StatRow = {
@@ -182,7 +182,8 @@ export type DaySummary = {
   extras?: number;          // people in off-board lines entered by hand
 };
 
-export function summarize(s: DayStats, p: Pricing): DaySummary {
+export function summarize(s: DayStats, current: Pricing): DaySummary {
+  const p = pricingOn(current, s.day);   // a day is priced with the table of its own time
   const live = s.rows.filter((r) => !r.cancelled && !r.moved);
   const out: DaySummary = {
     day: s.day, people: live.length, arrived: live.filter((r) => r.arrived).length, cancelled: s.rows.filter((r) => r.cancelled).length,
