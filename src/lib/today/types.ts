@@ -293,6 +293,11 @@ export const DEFAULT_HOLIDAYS = [
   "04/05/2026", "01/06/2026", "03/06/2026", "28/07/2026", "29/07/2026", "30/07/2026", "12/08/2026",
   "13/10/2026", "23/10/2026", "07/12/2026", "10/12/2026", "16/12/2026", "31/12/2026",   // 16/12/2026 = special public holiday
   "01/01/2027", "02/01/2027", "03/01/2027",   // New Year break 31/12/2026–03/01/2027: first working day is Mon 04/01/2027
+  // 2027 government holidays (the list immigration follows — no Labour Day substitute, that one is banks only).
+  // Substitutes 22/02, 20/07, 25/10, 06/12 follow the standing next-working-day rule; Royal Ploughing Day is
+  // not announced yet and any special cabinet holiday has to be added when it is declared.
+  "22/02/2027", "06/04/2027", "13/04/2027", "14/04/2027", "15/04/2027", "04/05/2027", "20/05/2027", "03/06/2027",
+  "19/07/2027", "20/07/2027", "28/07/2027", "12/08/2027", "13/10/2027", "25/10/2027", "06/12/2027", "10/12/2027", "31/12/2027",
 ];
 const HOLIDAY_KEY = "tm7-holidays";
 export function loadHolidays(): string[] {
