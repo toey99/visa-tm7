@@ -4,6 +4,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { addDays, bkkToday, loadDayStats, snapshotDay } from "@/lib/stats/daily";
 import { hasHistory, snapshotHistory } from "@/lib/history/store";
+import { driveNightly } from "@/lib/backup/drive";
 
 export const runtime = "nodejs";
 export const maxDuration = 120;
@@ -22,5 +23,8 @@ export async function GET(req: NextRequest) {
     await snapshotDay(d, i <= 1);                    // today + yesterday always rebuilt (edits land late)
     done.push(d);
   }
-  return NextResponse.json({ ok: true, snapshotted: done });
+  // monthly backup to Google Drive (1st–7th, once connected on /backup) — never lets the snapshots above fail
+  let drive = "";
+  try { drive = await driveNightly(); } catch (e) { console.error("[cron stats] drive backup", e); drive = `error: ${e instanceof Error ? e.message : e}`; }
+  return NextResponse.json({ ok: true, snapshotted: done, drive });
 }
