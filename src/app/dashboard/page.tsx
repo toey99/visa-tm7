@@ -610,9 +610,10 @@ function PricingPanel({ pricing, onSaved }: { pricing: Pricing; onSaved: () => v
   const setExtAgent = (o: OfficeId, agent: string, v: number | null) => { const by = { ...p.sale.ext[o].byAgent }; if (v === null) delete by[agent]; else by[agent] = v; setP({ ...p, sale: { ...p.sale, ext: { ...p.sale.ext, [o]: { ...p.sale.ext[o], byAgent: by } } } }); };
   const setCostExt = (o: OfficeId, v: number) => setP({ ...p, cost: { ...p.cost, ext: { ...p.cost.ext, [o]: v } } });
   const n = (s: string) => Number(s.replace(/[^\d.]/g, "")) || 0;
+  const [from, setFrom] = useState("");
   async function save() {
     setBusy(true);
-    try { const r = await fetch("/api/stats", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ pricing: p }) }); if (!r.ok) throw new Error(`HTTP ${r.status}`); onSaved(); }
+    try { const r = await fetch("/api/stats", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ pricing: p, ...(from ? { effectiveFrom: from } : {}) }) }); setFrom(""); if (!r.ok) throw new Error(`HTTP ${r.status}`); onSaved(); }
     catch (e) { alert(e instanceof Error ? e.message : String(e)); }
     finally { setBusy(false); }
   }
@@ -670,6 +671,24 @@ function PricingPanel({ pricing, onSaved }: { pricing: Pricing; onSaved: () => v
       <div className="mt-2 text-xs text-slate-600">ต้นทุนวีซ่ารันต่อหัว ตามจำนวนคนในรถ:
         {([1, 2, 3, 4] as const).map((k) => <label key={k} className="ml-2 inline-flex items-center gap-1">{k} คน <input className="inp w-16" inputMode="numeric" value={p.cost.runPerHead[k]} onChange={(e) => setP({ ...p, cost: { ...p.cost, runPerHead: { ...p.cost.runPerHead, [k]: n(e.target.value) } } })} /></label>)}
       </div>
+      <label className="mt-3 block rounded-lg bg-white px-2 py-2"><span className="text-xs font-semibold text-pink-800">ราคาที่แก้ครั้งนี้เริ่มใช้ตั้งแต่วันที่</span>
+        <input type="date" className="inp ml-2" value={from} onChange={(e) => setFrom(e.target.value)} />
+        <span className="mt-1 block text-[11px] text-slate-500">ใส่วันที่ = รายงานของวันก่อนหน้านั้นยังคิดด้วยราคาเดิม · เว้นว่าง = แก้ราคาของช่วงปัจจุบันย้อนหลังด้วย{pricing.before?.length ? " (ไม่กระทบช่วงที่เก็บชุดราคาเก่าไว้ด้านล่าง)" : " (ทั้งหมด)"}</span>
+      </label>
+      {!!pricing.before?.length && (
+        <div className="mt-2 rounded-lg bg-white px-2 py-2 text-xs text-slate-600">
+          <div className="font-semibold text-slate-700">ชุดราคาเก่าที่เก็บไว้</div>
+          {pricing.before.map((b) => {
+            const diff: string[] = [];
+            for (const o of Object.keys(pricing.sale.ext) as OfficeId[]) {
+              const was = b.pricing.sale.ext[o], now = pricing.sale.ext[o];
+              if (was.default !== now.default) diff.push(`${OFFICES[o]?.label ?? o} ${was.default} (ตอนนี้ ${now.default})`);
+              for (const a of new Set([...Object.keys(was.byAgent), ...Object.keys(now.byAgent)])) if (was.byAgent[a] !== now.byAgent[a]) diff.push(`${OFFICES[o]?.label ?? o} · ${a} ${was.byAgent[a] ?? "—"} (ตอนนี้ ${now.byAgent[a] ?? "—"})`);
+            }
+            return <div key={b.until}>ถึง {b.until.slice(8, 10)}/{b.until.slice(5, 7)}/{b.until.slice(0, 4)}: {diff.length ? diff.join(" · ") : "ราคาต่อ 30 วันเหมือนปัจจุบัน (ต่างที่รายการอื่น)"}</div>;
+          })}
+        </div>
+      )}
       <button disabled={busy} className="mt-3 rounded-lg bg-pink-500 px-3 py-1.5 text-sm font-semibold text-white disabled:opacity-50" onClick={() => void save()}>{busy ? "กำลังบันทึก…" : "บันทึกราคา"}</button>
       <style>{`.inp { border: 1px solid #e2e8f0; border-radius: .4rem; padding: .2rem .4rem; font-size: .75rem; background: #fff; }`}</style>
     </section>

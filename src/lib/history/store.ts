@@ -17,6 +17,7 @@ import { jobsInRange } from "@/lib/jobs/store";
 import { LEDGER_BOOKS, defaultPrices, type LedgerBook } from "@/lib/ledger/types";
 import { OFFICES, OFFICE_IDS, type OfficeId } from "@/lib/offices";
 import { loadPricing, priceRow, statRowsOf } from "@/lib/stats/daily";
+import { pricingOn } from "@/lib/stats/pricing";
 import type { Pricing } from "@/lib/stats/pricing";
 import { extensionExpiry, runExpiry } from "@/lib/today/types";
 
@@ -111,7 +112,7 @@ function d90Rows(items: D90Item[], pricing: Pricing, only?: string): HistRow[] {
 }
 
 export async function buildDayHistory(day: string): Promise<DayHistory> {
-  const pricing = await loadPricing();
+  const pricing = pricingOn(await loadPricing(), day);
   const d90 = await peekItemsShared().then((items) => d90Rows(items, pricing, day)).catch(() => null);   // null = inbox unavailable
   const parts = await Promise.all([
     ...OFFICE_IDS.filter((o) => o !== "CHIANG_SAEN").map((o) => boardRows("days", day, o, pricing)),

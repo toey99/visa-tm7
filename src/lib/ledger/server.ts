@@ -20,7 +20,7 @@ import { loadConfig as loadGroups } from "@/lib/d90/store";
 import { overstayInfo } from "@/lib/today/types";
 import { carKey } from "@/lib/visarun/cars";
 import { applyOverrides, type ChargeOverride, type Corrections,
-  addDays, bkkToday, defaultPrices, LEDGER_BOOKS, type Adjustment, type ChargeLine, type CreditLine, type DayComputed, type DayEdits,
+  addDays, bkkToday, defaultPrices, pricesOn, LEDGER_BOOKS, type Adjustment, type ChargeLine, type CreditLine, type DayComputed, type DayEdits,
   type DayLedger, type LedgerBook, type LedgerConfig, type Prices,
 } from "./types";
 
@@ -41,7 +41,8 @@ const norm = (s: string) => s.trim().toLowerCase().replace(/\s+/g, "");
 export async function loadLedgerConfig(book: LedgerBook): Promise<LedgerConfig> {
   const c = await blobGetJson<LedgerConfig>(cfgPath(book));
   const prices: Prices = { ...defaultPrices(book), ...(c?.prices ?? {}) };
-  return { prices, opening: c?.opening ?? OPENING[book] ?? { day: bkkToday(), amount: 0 }, lineGroupId: c?.lineGroupId, updatedAt: c?.updatedAt };
+  const before = (c?.before ?? []).filter((b) => /^\d{4}-\d{2}-\d{2}$/.test(b?.until ?? "")).map((b) => ({ until: b.until, prices: { ...defaultPrices(book), ...(b.prices ?? {}) } }));
+  return { prices, ...(before.length ? { before } : {}), opening: c?.opening ?? OPENING[book] ?? { day: bkkToday(), amount: 0 }, lineGroupId: c?.lineGroupId, updatedAt: c?.updatedAt };
 }
 export async function saveLedgerConfig(book: LedgerBook, c: LedgerConfig): Promise<void> {
   await blobPut(cfgPath(book), JSON.stringify({ ...c, updatedAt: new Date().toISOString() }), "application/json");
@@ -245,7 +246,7 @@ export async function ledgerRange(book: LedgerBook, to: string, cfg?: LedgerConf
     const edits = await loadDayEdits(book, day);
     let comp = edits.closedAt && edits.snapshot ? edits.snapshot : null;
     if (!comp) {
-      comp = await computeDay(book, day, config.prices);
+      comp = await computeDay(book, day, pricesOn(config, day));
       if (day < freezeBefore) {
         edits.closedAt = new Date().toISOString();
         edits.snapshot = comp;

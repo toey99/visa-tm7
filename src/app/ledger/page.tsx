@@ -453,7 +453,8 @@ function Row({ left, right, below }: { left: React.ReactNode; right: string; bel
   return <div className="flex items-start justify-between gap-2 border-t border-slate-100 py-1.5 text-sm first:border-t-0"><div className="min-w-0 flex-1">{left}{below}</div><div className="shrink-0 tabular-nums">{right}</div></div>;
 }
 
-function ConfigPanel({ cfg, groups, onSave }: { cfg: LedgerConfig; groups: { id: string; name: string }[]; onSave: (c: { prices: Partial<Prices>; opening: { day: string; amount: number }; lineGroupId: string }) => Promise<unknown> }) {
+function ConfigPanel({ cfg, groups, onSave }: { cfg: LedgerConfig; groups: { id: string; name: string }[]; onSave: (c: { prices: Partial<Prices>; opening: { day: string; amount: number }; lineGroupId: string; effectiveFrom?: string }) => Promise<unknown> }) {
+  const [from, setFrom] = useState("");
   const [prices, setPrices] = useState<Prices>(cfg.prices);
   const [openDay, setOpenDay] = useState(cfg.opening.day);
   const [openAmt, setOpenAmt] = useState(String(cfg.opening.amount));
@@ -482,7 +483,20 @@ function ConfigPanel({ cfg, groups, onSave }: { cfg: LedgerConfig; groups: { id:
           </label>
         ))}
       </div>
-      <button className="btn-primary mt-3" onClick={() => void onSave({ prices, opening: { day: openDay, amount: Number(openAmt.replace(/[^\d.-]/g, "")) || 0 }, lineGroupId: group })}>บันทึกการตั้งค่า</button>
+      <label className="mt-3 block rounded-lg bg-white px-2 py-2"><span className="text-xs font-semibold text-emerald-800">ราคาที่แก้ครั้งนี้เริ่มใช้ตั้งแต่วันที่</span>
+        <input type="date" className="inp ml-2" value={from} onChange={(e) => setFrom(e.target.value)} />
+        <span className="mt-1 block text-[11px] text-slate-500">ใส่วันที่ = วันก่อนหน้านั้นใช้ราคาเดิมตลอดไป แม้เปิดล็อกคำนวณใหม่ · เว้นว่าง = ใช้กับทุกวันที่ยังไม่ล็อก{cfg.before?.length ? " (หลังชุดราคาเก่าด้านล่าง)" : ""}</span>
+      </label>
+      {!!cfg.before?.length && (
+        <div className="mt-2 rounded-lg bg-white px-2 py-2 text-xs text-slate-600">
+          <div className="font-semibold text-slate-700">ชุดราคาเก่าที่เก็บไว้</div>
+          {cfg.before.map((b) => {
+            const diff = (Object.keys(PRICE_LABELS) as (keyof Prices)[]).filter((k) => b.prices[k] !== cfg.prices[k]);
+            return <div key={b.until}>ถึง {b.until.slice(8, 10)}/{b.until.slice(5, 7)}/{b.until.slice(0, 4)}: {diff.length ? diff.map((k) => `${PRICE_LABELS[k]} ${String(b.prices[k])} (ตอนนี้ ${String(cfg.prices[k])})`).join(" · ") : "เหมือนราคาปัจจุบัน"}</div>;
+          })}
+        </div>
+      )}
+      <button className="btn-primary mt-3" onClick={() => void onSave({ prices, opening: { day: openDay, amount: Number(openAmt.replace(/[^\d.-]/g, "")) || 0 }, lineGroupId: group, ...(from ? { effectiveFrom: from } : {}) }).then(() => setFrom(""))}>บันทึกการตั้งค่า</button>
     </section>
   );
 }

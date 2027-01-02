@@ -40,6 +40,9 @@ export type Pricing = {
     d90: number;
   };
   updatedAt?: string;
+  /** Earlier price tables: `pricing` held up to and including `until` (YYYY-MM-DD). A change saved with a
+   *  start date files the table it replaces here, so reports of earlier days keep the prices of their time. */
+  before?: { until: string; pricing: Pricing }[];
 };
 
 export const DEFAULT_PRICING: Pricing = {
@@ -103,7 +106,7 @@ export function extSale(p: Pricing, office: OfficeId, agent: string): number {
 }
 
 /** Deep-merge a stored config over the defaults so new keys always exist. */
-export function withDefaults(c: Partial<Pricing> | null | undefined): Pricing {
+function one(c: Partial<Pricing> | null | undefined): Pricing {
   const d = DEFAULT_PRICING;
   const ext = { ...d.sale.ext } as Pricing["sale"]["ext"];
   for (const k of Object.keys(ext) as OfficeId[]) ext[k] = { default: c?.sale?.ext?.[k]?.default ?? d.sale.ext[k].default, byAgent: { ...d.sale.ext[k].byAgent, ...(c?.sale?.ext?.[k]?.byAgent ?? {}) } };
@@ -112,4 +115,13 @@ export function withDefaults(c: Partial<Pricing> | null | undefined): Pricing {
     cost: { ...d.cost, ...(c?.cost ?? {}), ext: { ...d.cost.ext, ...(c?.cost?.ext ?? {}) }, runPerHead: { ...d.cost.runPerHead, ...(c?.cost?.runPerHead ?? {}) } },
     updatedAt: c?.updatedAt,
   };
+}
+export function withDefaults(c: Partial<Pricing> | null | undefined): Pricing {
+  const before = (c?.before ?? []).filter((b) => /^\d{4}-\d{2}-\d{2}$/.test(b?.until ?? "")).map((b) => ({ until: b.until, pricing: one(b.pricing) })).sort((x, y) => (x.until < y.until ? -1 : 1));
+  return { ...one(c), ...(before.length ? { before } : {}) };
+}
+/** The price table in force on a day: the earliest filed table that still covers it, else the current one. */
+export function pricingOn(p: Pricing, day: string): Pricing {
+  const hit = (p.before ?? []).find((b) => b.until >= day);
+  return hit ? hit.pricing : p;
 }

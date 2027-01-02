@@ -90,8 +90,20 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
-    const body = (await req.json()) as { pricing?: Partial<Pricing>; rebuild?: string };
-    if (body.pricing) { await savePricing(withDefaults(body.pricing)); }
+    const body = (await req.json()) as { pricing?: Partial<Pricing>; rebuild?: string; effectiveFrom?: string };
+    if (body.pricing) {
+      // Earlier tables are kept by the server, never taken from the browser. With a start date the table
+      // being replaced is filed for every day before it (an entry already filed for that date stays).
+      const stored = await loadPricing();
+      const next = withDefaults({ ...body.pricing, before: undefined });
+      let before = stored.before ?? [];
+      const from = safeDay(body.effectiveFrom);
+      if (from) {
+        const until = addDays(from, -1);
+        if (!before.some((b) => b.until === until)) before = [...before, { until, pricing: { sale: stored.sale, cost: stored.cost } }];
+      }
+      await savePricing({ ...next, ...(before.length ? { before } : {}) });
+    }
     const day = safeDay(body.rebuild);
     if (day) await snapshotDay(day, true);
     return NextResponse.json({ ok: true, pricing: await loadPricing() }, { headers: { "Cache-Control": "no-store" } });
